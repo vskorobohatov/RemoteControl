@@ -1,0 +1,40 @@
+# Copy this file to config/services.yaml and describe the services of your own machine.
+# Each entry becomes one card in the dashboard and one transient systemd scope named <unit>.scope.
+# Full reference for every key: SETUP.md
+
+services:
+  - id: my-service                       # [a-z0-9-], max 32 chars, must be unique
+    name: My Service
+    description: What this service is (shown on the card)
+    # The card's access link is <origin of server.public_url>/<this id> - the id IS the path,
+    # so the proxy has to route location /my-service/ to this service's port.
+    unit: rc-my-service                  # optional, defaults to rc-<id>
+    start:
+      command: /opt/my-service/start.sh  # absolute paths are safest; ${ENV} references are expanded
+      args: ["--port", "8092"]
+      cwd: /opt/my-service
+      env: {}                            # injected with --setenv, on top of RC_LOG_PATH
+    # Name the environment this service reads its api key from and the card offers a field
+    # to type it for one start. The value goes into the scope's environment, never into argv.
+    # Leaving the field empty reuses the key the service was last started with.
+    api_key_env: MY_SERVICE_API_KEY
+    stop:
+      signal: SIGINT                     # SIGINT | SIGTERM | SIGHUP, default SIGINT
+      grace_seconds: 90                  # 1-900, default 60 -> systemd TimeoutStopSec
+    health:
+      url: http://127.0.0.1:8092/health
+      ready_timeout_seconds: 300         # 5-3600, default 120
+    # Used when the service runs but was not started by RemoteControl (e.g. started by hand).
+    external_stop_command: pkill
+    external_stop_args: ["-f", "my-service/server.py"]
+    # Optional model selector: the card shows a dropdown, and each option's argv is appended
+    # to start.args on start. `default` must be one of the option values.
+    model:
+      default: small
+      options:
+        - value: small                   # [a-z0-9._-], max 64 chars, must be unique
+          label: Small · 1.1 GB          # what the dropdown shows
+          args: ["--family", "coder", "--model", "IQ1_M", "--yes"]
+        - value: large
+          label: Large · 2.7 GB
+          args: ["--family", "qwen", "--model", "IQ3_XXS", "--yes"]

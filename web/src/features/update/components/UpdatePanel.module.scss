@@ -1,0 +1,57 @@
+@use "../../../shared/styles" as *;
+
+.versions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: space(2);
+  padding: space(3) space(3);
+  border: 1px solid var(--border-default);
+  border-radius: radius(md);
+  background: var(--surface-sunken);
+}
+
+.current {
+  font-family: var(--font-display);
+  font-size: font-size(xxl);
+  font-weight: 600;
+}
+
+.arrow {
+  color: var(--text-faint);
+}
+
+.target {
+  font-family: var(--font-display);
+  font-size: font-size(xxl);
+  font-weight: 600;
+  color: var(--tone-warn);
+}
+
+.branch {
+  padding: 3px 8px;
+  border: 1px solid var(--border-default);
+  border-radius: radius(sm);
+  font-size: font-size(sm);
+  color: var(--text-dim);
+}
+
+.releases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(1);
+}
+
+.release {
+  padding: space(1) 9px;
+  border: 1px solid var(--border-default);
+  border-radius: radius(sm);
+  font-size: font-size(sm);
+  color: var(--text-faint);
+}
+
+.releaseTarget {
+  color: var(--tone-warn);
+  border-color: tone-alpha(warn, 0.45);
+  background: tone-alpha(warn, 0.08);
+}

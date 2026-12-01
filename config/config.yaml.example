@@ -1,0 +1,45 @@
+# Copy this file to config/config.yaml and adjust it for your machine.
+# config/config.yaml is gitignored, and the server refuses to start without it.
+# Every key below is optional - omitting a block falls back to the default shown here.
+# Full reference for every key: SETUP.md
+
+server:
+  host: 127.0.0.1                  # 0.0.0.0 only if you want LAN access
+  port: 8790
+  # Base of every service card's access link (<origin>/<service id>) and the dashboard footer.
+  # Leave it unset and the cards show no link.
+  # public_url: https://dashboard.example.com
+
+auth:
+  # Break-glass admin token for curl, scripts and health probes. People sign in with accounts.
+  token: ${RC_AUTH_TOKEN}
+  session_ttl_hours: 168            # 1-8760; 168 = 7 days
+
+storage:
+  path: data                        # <path>/remotecontrol.db holds accounts, hashes and sessions
+
+metrics:
+  sample_interval_ms: 2000          # 250-60000
+  retention_minutes: 15             # 1-240, in-memory history
+  status_interval_ms: 5000          # 1000-60000
+  cpu:
+    hwmon_label: k10temp            # k10temp for AMD, coretemp for Intel
+  gpu:
+    card_path: ""                   # or a device dir such as /sys/bus/pci/devices/0000:00:01.0
+    # expect_pci_device: "0x1234"   # guards auto-detection
+    rocm_smi_fallback: true
+    rocm_smi_interval_ms: 10000     # 1000-600000; rocm-smi is a subprocess, so keep it slow
+
+services_file: config/services.yaml
+
+update:
+  # Self-update on the Settings page: fetch release branches, check out the newest, pull, rebuild, restart.
+  enabled: true
+  remote: origin
+  release_pattern: "^release_(\\d+\\.\\d+(?:\\.\\d+)?)$"
+  allow_dirty: false                # false refuses to update with uncommitted changes
+  run_install: true
+  run_build: true
+  restart_unit: ""                  # e.g. remotecontrol.service - see SETUP.md, Self-update
+  fetch_timeout_ms: 30000           # 1000-300000
+  auto_check_minutes: 0             # 0 = check only when the dashboard asks
