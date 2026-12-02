@@ -201,18 +201,6 @@
   color: var(--tone-danger);
 }
 
-.statusbar {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: space(3);
-  padding: space(2) space(5);
-  border-top: 1px solid var(--border-default);
-  font-size: font-size(sm);
-  letter-spacing: 0.06em;
-  color: var(--text-faint);
-}
-
 .menuToggle,
 .menuBackdrop,
 .mobileMenu {

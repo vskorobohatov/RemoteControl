@@ -4,7 +4,6 @@ import type { Permission } from "@server/types";
 import { Button } from "@shared/ui/Button";
 import { classnames } from "@shared/ui/controls";
 import { CloseIcon, MenuIcon } from "@shared/ui/icons";
-import { formatClock } from "@shared/lib/format";
 import { RoleTag } from "@features/auth/components/RoleTag";
 import { useRemoteControlContext } from "../providers/RemoteControlContext";
 import styles from "./AppShell.module.scss";
@@ -39,9 +38,7 @@ function statusLabel(rc: ReturnType<typeof useRemoteControlContext>): string {
 
 export function AppShell() {
   const rc = useRemoteControlContext();
-  const system = rc.system;
   const account = rc.session?.user ?? null;
-  const lastSample = rc.series.at(-1);
   const [menuOpen, setMenuOpen] = useState(false);
   const items = NAV.filter((item) => rc.can(item.permission));
   const menuToggleRef = useRef<HTMLButtonElement>(null);
@@ -189,16 +186,6 @@ export function AppShell() {
       ) : null}
 
       <Outlet />
-
-      <footer className={styles.statusbar}>
-        <span>
-          {system?.server.publicUrl ?? "—"} · v{system?.appVersion ?? "—"}
-        </span>
-        <span>
-          {rc.series.length} samples · last {formatClock(lastSample?.t ?? null)} · interval{" "}
-          {rc.sampleIntervalMs === null ? "—" : Math.round(rc.sampleIntervalMs) + "ms"}
-        </span>
-      </footer>
     </div>
   );
 }
