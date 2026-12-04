@@ -48,6 +48,7 @@
 
 .counters {
   display: flex;
+  align-items: center;
   gap: space(2);
   font-size: font-size(sm);
   letter-spacing: 0.08em;
