@@ -9,7 +9,7 @@ import { Select } from "@shared/ui/Select";
 import { TextInput } from "@shared/ui/TextInput";
 import { PlusIcon } from "@shared/ui/icons";
 import { PageColumn, PageGrid } from "@app/layouts/PageLayout";
-import { fetchDefinition, saveDefinition } from "./api";
+import { fetchDefinition, saveDefinition, validateDraftOnServer } from "./api";
 import {
   FIELD_KINDS,
   STOP_SIGNALS,
@@ -83,7 +83,11 @@ export function ServiceBuilderPage({ mode }: ServiceBuilderPageProps) {
     setSaving(true);
     setSaveError(null);
     try {
-      await saveDefinition(draft.id.trim(), draftToBody(draft));
+      /* The boot schema decides, not the form's own checks: a message from this call is
+         exactly why the server would refuse to start with this definition. */
+      const body = draftToBody(draft);
+      await validateDraftOnServer(body);
+      await saveDefinition(draft.id.trim(), body);
       setDirty(false);
       navigate("/");
     } catch (error: unknown) {

@@ -166,7 +166,25 @@ https://dashboard.example.com  +  id: my-service   ->   https://dashboard.exampl
 
 The rule is simple: **the id is the path**. Name a service `my-service` and the proxy must route `location /my-service/` to its port; a copied link that 404s means the id and the proxy path disagree. Without `server.public_url` the cards show no link at all, and the API reports `link: null` for every service.
 
+### The service builder
+
+Services can also be created and edited from the dashboard instead of by hand. The builder never writes `config/services.yaml`; it owns one file per service under `config/services.d/`:
+
+```text
+config/
+  services.yaml        # yours, hand-written - the server never rewrites it
+  services.d/
+    my-service.yaml    # written by the builder: services:\n  - id: my-service ...
+```
+
+- Every `*.yaml` inside `services.d/` has the same shape as `services.yaml` and is merged with it at boot, in file-name order. An id defined twice (in either file or across two include files) is a startup error naming both files.
+- **Only services living in `services.d/` are editable through the UI.** Cards for hand-written services show no edit button; their definitions stay exactly where you wrote them. A `PUT` against one of them returns `409`.
+- A service that is not fully stopped cannot be edited - the edit button is disabled while it runs, and a manual `PUT` gets `409 stop <id> before editing it`. This keeps the definition on disk identical to what the running process was started with.
+- A saved definition is re-validated with the same schema boot uses; if the merged config would refuse to start, the write is rolled back and the form shows the reason (`400 refused: ...`). Stored secrets survive an edit - they live in the database, not in the YAML.
+- The builder's form shows the exact command line the service would run with its current defaults, so what you see is what systemd-run will spawn.
+
 ## 5. Root directory
+
 
 `RC_ROOT_DIR` decides where `.env`, `config/`, `logs/` and `dist/client/` are read from. It defaults to the current working directory, which is why `npm start` from the repository root just works:
 
@@ -408,6 +426,9 @@ Every response carries `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Po
 | POST | `/api/services/:id/stop` | `services:control` — 202 while stopping, 200 when stopped |
 | GET | `/api/services/:id/log` | `services:logs` — `?bytes=1024..2097152`, default 65536 |
 | GET | `/api/keys` | `services:control` — the stored secrets, one per service and field; what the card prefills its inputs with and copies |
+| POST | `/api/services/draft` | `services:control` — validates a builder draft with the boot schema; nothing is written |
+| GET | `/api/services/definition/:id` | `services:view` — the stored YAML of a `services.d/` service (409 for hand-written ones) |
+| PUT | `/api/services/definition/:id` | `services:control` — creates or replaces a `services.d/<id>.yaml`; 409 while the service runs, 400 when the merged config refuses it (rolled back) |
 | GET | `/api/metrics/latest` | `metrics:view` — newest snapshot |
 | GET | `/api/metrics/history` | `metrics:view` — `?window=1..240`, default 15 |
 | GET | `/api/update/status` | `update:view` — last self-update state plus the running version |
@@ -422,7 +443,7 @@ Every response carries `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Po
 | POST | `/api/users` | `users:manage` — `{ login, password, role }`, 201 |
 | PATCH | `/api/users/:id` | `users:manage` — any of `{ login, password, role }`; a role change revokes that account's sessions |
 | DELETE | `/api/users/:id` | `users:manage` — 204; 409 for the last admin or for yourself |
-| GET | `/api/events` | `services:view` — SSE stream (`hello`, `metrics`, `service`, `notice` frames; shapes in `src/types.ts`) |
+| GET | `/api/events` | `services:view` — SSE stream (`hello`, `metrics`, `service`, `notice`, `config` frames; shapes in `src/types.ts`) |
 
 ## 9. Installing the dashboard as a phone app (PWA)
 
