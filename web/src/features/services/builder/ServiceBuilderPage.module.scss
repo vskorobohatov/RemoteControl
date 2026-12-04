@@ -1,0 +1,137 @@
+@use "../../../shared/styles" as *;
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: space(3);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: space(2);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: font-size(sm);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.hint {
+  margin: 0;
+  font-size: font-size(sm);
+  color: var(--text-dim);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: space(2);
+}
+
+/* A declared start option in the form: boxed apart from the section, its own head row. */
+.fieldCard {
+  display: flex;
+  flex-direction: column;
+  gap: space(2);
+  padding: space(2);
+  border: 1px solid var(--border-default);
+  border-radius: radius(md);
+}
+
+.fieldHead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: space(2);
+}
+
+.addRow {
+  align-items: flex-end;
+}
+
+.kindSelect {
+  max-width: 220px;
+}
+
+/* One choice of a select field on a row: value, label, args, remove. */
+.optionRow {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) minmax(90px, 1fr) minmax(120px, 2fr) auto;
+  align-items: flex-end;
+  gap: space(2);
+}
+
+.args {
+  display: flex;
+  flex-direction: column;
+  gap: space(1);
+}
+
+.argsLabel {
+  font-size: font-size(sm);
+  color: var(--text-dim);
+}
+
+.argRow {
+  display: flex;
+  align-items: flex-end;
+  gap: space(2);
+}
+
+.formActions {
+  position: sticky;
+  bottom: 0;
+  padding: space(2) 0;
+}
+
+/* The sticky preview: the command this draft would run. */
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: space(2);
+  position: sticky;
+  top: space(2);
+}
+
+.previewCommand {
+  padding: space(2);
+  border: 1px solid var(--border-default);
+  border-radius: radius(sm);
+  background: tone-alpha(primary, 0.05);
+  color: var(--tone-primary);
+  font-size: font-size(sm);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.previewLabel {
+  margin: 0;
+  font-size: font-size(sm);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.previewList {
+  margin: 0;
+  padding-left: space(3);
+  font-size: font-size(sm);
+  color: var(--text-dim);
+}
+
+@include respond-to(narrow) {
+  .optionRow {
+    grid-template-columns: 1fr auto;
+  }
+
+  .preview {
+    position: static;
+  }
+}

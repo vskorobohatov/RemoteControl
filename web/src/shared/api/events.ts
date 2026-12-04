@@ -4,6 +4,7 @@ export interface StreamHandlers {
   onService: (service: ServiceState) => void;
   onMetrics: (snapshot: MetricsSnapshot) => void;
   onNotice: (message: string) => void;
+  onConfigChange: () => void;
   onOpen: () => void;
   onDisconnect: (terminal: boolean) => void;
 }
@@ -26,6 +27,9 @@ export function openEventStream(token: string, handlers: StreamHandlers): EventS
   source.addEventListener("notice", (event) => {
     const message = JSON.parse((event as MessageEvent).data) as { payload: { message: string } };
     handlers.onNotice(message.payload.message);
+  });
+  source.addEventListener("config", () => {
+    handlers.onConfigChange();
   });
 
   return source;

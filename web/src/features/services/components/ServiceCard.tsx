@@ -7,7 +7,7 @@ import { classnames } from "@shared/ui/controls";
 import { LogViewer } from "@shared/ui/LogViewer";
 import { Message } from "@shared/ui/Message";
 import { StatusPill } from "@shared/ui/Status";
-import { CheckIcon, CopyIcon } from "@shared/ui/icons";
+import { CheckIcon, CopyIcon, EditIcon } from "@shared/ui/icons";
 import { useCopyFlash } from "@shared/hooks/useCopyFlash";
 import { useLogFeed } from "@shared/hooks/useLogFeed";
 import { fetchLog } from "../api";
@@ -72,9 +72,10 @@ interface ServiceCardProps {
   animate?: boolean;
   onStart: (id: string, values: Record<string, string>) => Promise<void>;
   onStop: (id: string) => Promise<void>;
+  onEdit?: (id: string) => void;
 }
 
-export function ServiceCard({ service, storedSecrets, canControl, canViewLogs, animate, onStart, onStop }: ServiceCardProps) {
+export function ServiceCard({ service, storedSecrets, canControl, canViewLogs, animate, onStart, onStop, onEdit }: ServiceCardProps) {
   const log = useLogFeed({
     fetch: () => fetchLog(service.id, LOG_BYTES),
     id: service.id,
@@ -190,6 +191,17 @@ export function ServiceCard({ service, storedSecrets, canControl, canViewLogs, a
               {log.open ? "hide log" : "view log"}
             </Button>
           </>
+        ) : null}
+        {onEdit !== undefined && service.editable ? (
+          <Button
+            variant="secondary"
+            disabled={running || transitional}
+            glyph={<EditIcon />}
+            onClick={() => onEdit(service.id)}
+            title={running ? "stop the service before editing it" : "edit this service"}
+          >
+            edit
+          </Button>
         ) : null}
       </Actions>
 

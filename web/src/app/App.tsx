@@ -8,6 +8,7 @@ import { DashboardPage } from "@pages/DashboardPage";
 import { MonitorPage } from "@pages/MonitorPage";
 import { SettingsPage } from "@pages/SettingsPage";
 import { UsersPage } from "@pages/UsersPage";
+import { ServiceBuilderPage } from "@features/services/builder/ServiceBuilderPage";
 
 function RequirePermission({ permission, children }: { permission: Permission; children: ReactNode }) {
   const rc = useRemoteControlContext();
@@ -25,6 +26,22 @@ export function App() {
     <Routes>
       <Route element={<AppShell />}>
         <Route index element={<DashboardPage />} />
+        <Route
+          path="services/new"
+          element={
+            <RequirePermission permission="services:control">
+              <ServiceBuilderPage mode="create" />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="services/:serviceId/edit"
+          element={
+            <RequirePermission permission="services:control">
+              <ServiceBuilderPage mode="edit" />
+            </RequirePermission>
+          }
+        />
         <Route
           path="monitor"
           element={

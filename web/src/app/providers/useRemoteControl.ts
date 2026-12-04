@@ -276,6 +276,19 @@ export function useRemoteControl(): RemoteControl {
           setServices((previous) => upsertService(previous, service));
         }
       },
+      /* A definition was created or changed: the 5s poll would catch it, but a saved
+         service should appear on every open dashboard right away. */
+      onConfigChange: () => {
+        if (!disposed) {
+          void fetchServices()
+            .then((result) => {
+              if (!disposed) {
+                setServices(result.services);
+              }
+            })
+            .catch(() => undefined);
+        }
+      },
       onMetrics: (snapshot) => {
         if (!disposed) {
           setSeries((previous) => appendPoint(previous, snapshot));

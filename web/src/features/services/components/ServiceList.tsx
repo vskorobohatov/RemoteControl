@@ -11,13 +11,15 @@ interface ServiceListProps {
   animate?: boolean;
   onStart: (id: string, values: Record<string, string>) => Promise<void>;
   onStop: (id: string) => Promise<void>;
+  onEdit?: (id: string) => void;
 }
 
-export function ServiceList({ services, storedSecrets, canControl, canViewLogs, animate, onStart, onStop }: ServiceListProps) {
+export function ServiceList({ services, storedSecrets, canControl, canViewLogs, animate, onStart, onStop, onEdit }: ServiceListProps) {
   if (services.length === 0) {
     return (
       <EmptyState>
-        No services defined. Add entries to <code>config/services.yaml</code> on the remote host.
+        No services defined. Add entries to <code>config/services.yaml</code> on the remote host, or use the
+        service builder.
       </EmptyState>
     );
   }
@@ -34,6 +36,7 @@ export function ServiceList({ services, storedSecrets, canControl, canViewLogs, 
           animate={animate}
           onStart={onStart}
           onStop={onStop}
+          onEdit={onEdit}
         />
       ))}
     </div>
