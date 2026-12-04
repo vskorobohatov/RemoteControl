@@ -1,8 +1,7 @@
-const SHELL_CACHE = "rc-shell-v1";
+const SHELL_CACHE = "rc-shell-v2";
 const ASSET_CACHE = "rc-assets-v1";
-const FONT_CACHE = "rc-fonts-v1";
 
-const KEEP_CACHES = new Set([SHELL_CACHE, ASSET_CACHE, FONT_CACHE]);
+const KEEP_CACHES = new Set([SHELL_CACHE, ASSET_CACHE]);
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -35,12 +34,12 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(cacheFirst(request, ASSET_CACHE));
     return;
   }
-  if (url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com") {
-    event.respondWith(staleWhileRevalidate(request, FONT_CACHE));
-    return;
-  }
   if (url.origin === self.location.origin && (request.destination === "style" || url.pathname === "/manifest.webmanifest")) {
     event.respondWith(staleWhileRevalidate(request, SHELL_CACHE));
+    return;
+  }
+  if (url.origin === self.location.origin && url.pathname.startsWith("/fonts/")) {
+    event.respondWith(cacheFirst(request, ASSET_CACHE));
   }
 });
 
