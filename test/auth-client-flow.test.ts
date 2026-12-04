@@ -15,6 +15,7 @@ import type { AppConfig } from "../src/config.js";
 import type { HostControl } from "../src/host/power.js";
 import type { MetricsStore } from "../src/metrics/store.js";
 import type { ServiceManager } from "../src/services/manager.js";
+import type { ServiceRegistry } from "../src/services/registry.js";
 import type { UpdateService } from "../src/update/service.js";
 import type {
   LoginResponse,
@@ -91,6 +92,8 @@ async function connect(): Promise<Client> {
       autoCheckMinutes: 0,
     },
     services: [],
+    servicesFile: path.join(dir, "services.yaml"),
+    ownedServiceIds: [],
   } as AppConfig;
 
   const app = await createServer({
@@ -98,6 +101,9 @@ async function connect(): Promise<Client> {
     bus: new EventBus(),
     store: stubStore,
     services: stubServices,
+    registry: {} as ServiceRegistry,
+    ownedServiceIds: new Set<string>(),
+    reloadConfig: () => undefined,
     updates: stubUpdates,
     host: stubHost,
     users: new UserService(new UserRepository(db), sessions),

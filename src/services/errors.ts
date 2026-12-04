@@ -7,6 +7,32 @@ export class UnknownServiceError extends Error {
   }
 }
 
+import { SERVICE_INCLUDE_DIR_NAME } from "../config.js";
+
+/** A service exists but its definition lives outside the builder's include directory. */
+export class NotOwnedServiceError extends Error {
+  public constructor(serviceId: string, file: string) {
+    super(`service ${serviceId} is defined in ${file}; only files under config/${SERVICE_INCLUDE_DIR_NAME} can be edited here`);
+  }
+}
+
+/** The builder tried to create an id that already exists somewhere. */
+export class ServiceIdTakenError extends Error {
+  public constructor(serviceId: string) {
+    super(`a service named ${serviceId} is already defined`);
+  }
+}
+
+/** A definition change was asked for while the service is not fully stopped. */
+export class ServiceRunningError extends Error {
+  public constructor(serviceId: string) {
+    super(`stop ${serviceId} before editing it`);
+  }
+}
+
+/** The builder wrote a file but the merged config refused it; the write was rolled back. */
+export class DefinitionRejectedError extends Error {}
+
 /** Raised when a start names a choice a select field does not offer. */
 export class UnknownFieldChoiceError extends Error {
   public constructor(public readonly serviceId: string, public readonly fieldKey: string, public readonly choice: string) {

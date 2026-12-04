@@ -18,12 +18,23 @@ import {
 } from "../auth/middleware.js";
 import { permissionsOf } from "../auth/permissions.js";
 import type { AppConfig } from "../config.js";
+import { ConfigError, parseServiceDraft } from "../config.js";
 import type { EventBus } from "../lib/bus.js";
 import type { MetricsStore } from "../metrics/store.js";
 import type { HostControl } from "../host/power.js";
 import type { ServiceManager } from "../services/manager.js";
-import { UnknownServiceError, UnknownFieldChoiceError, UnexpectedFieldValueError, InvalidFieldValueError } from "../services/errors.js";
+import {
+  DefinitionRejectedError,
+  NotOwnedServiceError,
+  ServiceIdTakenError,
+  ServiceRunningError,
+  UnknownServiceError,
+  UnknownFieldChoiceError,
+  UnexpectedFieldValueError,
+  InvalidFieldValueError,
+} from "../services/errors.js";
 import { readServiceLog } from "../services/logs.js";
+import type { ServiceRegistry } from "../services/registry.js";
 import type { UpdateService } from "../update/service.js";
 import type { SystemInfo } from "../types.js";
 import { DuplicateLoginError, LastAdminError, SelfDeleteError } from "../users/errors.js";
@@ -38,12 +49,31 @@ export interface AppContext {
   bus: EventBus;
   store: MetricsStore;
   services: ServiceManager;
+  registry: ServiceRegistry;
   updates: UpdateService;
   host: HostControl;
   users: UserService;
   sessions: SessionStore;
   systemInfo: SystemInfo;
   startedAt: number;
+  /** The ids the builder wrote itself; a created id joins this set the moment its file exists. */
+  ownedServiceIds: Set<string>;
+  /** Re-reads the whole config after a definition write; throws if boot would refuse it. */
+  reloadConfig: () => void;
+}
+
+/** Reloads the merged config, rolling the just-written definition back when boot refuses it. */
+function reloadOrRollback(context: AppContext, id: string): void {
+  try {
+    context.reloadConfig();
+  } catch (error) {
+    context.registry.remove(id);
+    /* The manager keeps its old services either way: nothing was reloaded. */
+    if (error instanceof ConfigError) {
+      throw new DefinitionRejectedError(`refused: ${error.message}`);
+    }
+    throw error;
+  }
 }
 
 const historyQuerySchema = z.object({
@@ -114,6 +144,21 @@ function clientError(error: unknown): ClientError | null {
   }
   if (error instanceof UnknownServiceError) {
     return { status: 404, body: { error: "unknown service" } };
+  }
+  if (error instanceof NotOwnedServiceError) {
+    return { status: 409, body: { error: error.message } };
+  }
+  if (error instanceof ServiceIdTakenError) {
+    return { status: 409, body: { error: error.message } };
+  }
+  if (error instanceof ServiceRunningError) {
+    return { status: 409, body: { error: error.message } };
+  }
+  if (error instanceof ConfigError) {
+    return { status: 400, body: { error: error.message } };
+  }
+  if (error instanceof DefinitionRejectedError) {
+    return { status: 400, body: { error: error.message } };
   }
   if (error instanceof UnknownFieldChoiceError || error instanceof InvalidFieldValueError) {
     return { status: 400, body: { error: error.message } };
@@ -258,6 +303,57 @@ export async function createServer(context: AppContext): Promise<FastifyInstance
   app.get("/api/keys", { preHandler: requirePermission("services:control") }, async () => ({
     keys: context.services.storedSecrets(),
   }));
+
+  /* --- the service builder ---------------------------------------------------- */
+
+  /* A draft is checked with the very schema boot uses, so a form the API accepts cannot
+     produce a config the server would refuse to start with. Nothing is written here. */
+  app.post(
+    "/api/services/draft",
+    { preHandler: requirePermission("services:control") },
+    async (request) => {
+      const raw = parseServiceDraft(request.body ?? {});
+      return { service: raw };
+    },
+  );
+
+  /* The stored YAML of a builder-owned service, for the edit form. No secrets: those live in
+     the database and are read through /api/keys like always. */
+  app.get<{ Params: { id: string } }>(
+    "/api/services/definition/:id",
+    { preHandler: requirePermission("services:view") },
+    async (request) => context.registry.read(request.params.id),
+  );
+
+  /* A definition may only change while its service is fully stopped: the route refuses a
+     manual request exactly like the disabled edit button does in the dashboard. */
+  app.put<{ Params: { id: string } }>(
+    "/api/services/definition/:id",
+    { preHandler: requirePermission("services:control") },
+    async (request) => {
+      const id = request.params.id;
+      const service = context.services.get(id);
+      if (service === null) {
+        return await createDefinition(id, request.body ?? {});
+      }
+      if (service.status !== "stopped") {
+        throw new ServiceRunningError(id);
+      }
+      return await createDefinition(id, request.body ?? {});
+    },
+  );
+
+  async function createDefinition(id: string, body: unknown): Promise<{ service: unknown; message: string }> {
+    const created = context.registry.write(id, body);
+    /* A brand-new file is owned the moment it exists, so a later rollback can remove it. */
+    context.ownedServiceIds.add(id);
+    /* The merged config is re-validated exactly like boot does; a write that would break
+       startup is rolled back and reported, leaving the previous definition on disk. */
+    reloadOrRollback(context, id);
+    context.bus.publish("config", { id });
+    context.bus.publish("notice", { message: `service ${id} saved` });
+    return { service: created, message: "saved" };
+  }
 
   app.get("/api/update/status", { preHandler: requirePermission("update:view") }, async () => context.updates.status());
 

@@ -105,6 +105,8 @@ export interface ServiceState {
   values: Record<string, string>;
   /** Field keys whose secret value the database holds from a previous start. Never the value. */
   rememberedFields: string[];
+  /** True when the definition lives in config/services.d and may be edited from the dashboard. */
+  editable: boolean;
 }
 
 export interface LogPage {

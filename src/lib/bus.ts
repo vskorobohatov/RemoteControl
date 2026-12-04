@@ -1,4 +1,4 @@
-export type BusKind = "metrics" | "service" | "notice";
+export type BusKind = "metrics" | "service" | "notice" | "config";
 
 export interface BusMessage {
   kind: BusKind;

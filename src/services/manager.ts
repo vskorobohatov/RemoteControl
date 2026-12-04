@@ -37,7 +37,7 @@ function publicFields(serviceConfig: ServiceConfig): FieldSpec[] {
   }));
 }
 
-function createManaged(config: AppConfig, serviceConfig: ServiceConfig): ManagedService {
+function createManaged(config: AppConfig, serviceConfig: ServiceConfig, editable: boolean): ManagedService {
   return {
     config: serviceConfig,
     state: {
@@ -58,6 +58,7 @@ function createManaged(config: AppConfig, serviceConfig: ServiceConfig): Managed
       fields: publicFields(serviceConfig),
       values: {},
       rememberedFields: [],
+      editable,
     },
     supervisor: null,
     startedByUs: false,
@@ -79,13 +80,51 @@ export class ServiceManager {
     private readonly config: AppConfig,
     private readonly bus: EventBus,
     private readonly secrets: FieldSecretStore,
+    /** Ids defined in the include directory the builder owns; every other service is read-only here. */
+    private readonly ownedIds: ReadonlySet<string> = new Set(),
   ) {
     mkdirSync(this.config.logDir, { recursive: true });
     for (const serviceConfig of this.config.services) {
-      const managed = createManaged(this.config, serviceConfig);
+      const managed = createManaged(this.config, serviceConfig, this.ownedIds.has(serviceConfig.id));
       /* A secret this service started with before this server came up is still its secret. */
       managed.state.rememberedFields = this.rememberedKeys(managed);
       this.services.set(serviceConfig.id, managed);
+    }
+  }
+
+  /**
+   * Adopts a freshly loaded set of definitions. Only stopped services may change: a running
+   * service's config is left exactly as it was, because its process already runs the old one.
+   */
+  reload(services: ServiceConfig[], ownedIds: ReadonlySet<string> = this.ownedIds): void {
+    for (const serviceConfig of services) {
+      const existing = this.services.get(serviceConfig.id);
+      if (existing === undefined) {
+        const managed = createManaged(this.config, serviceConfig, ownedIds.has(serviceConfig.id));
+        managed.state.rememberedFields = this.rememberedKeys(managed);
+        this.services.set(serviceConfig.id, managed);
+        this.publish(managed);
+        continue;
+      }
+      if (existing.state.status !== "stopped" || existing.busy) {
+        continue;
+      }
+      /* Same id: the stored secrets and last values survive, everything else follows the file. */
+      existing.config = serviceConfig;
+      existing.state.name = serviceConfig.name;
+      existing.state.description = serviceConfig.description;
+      existing.state.unit = serviceConfig.unit;
+      existing.state.fields = publicFields(serviceConfig);
+      existing.state.editable = ownedIds.has(serviceConfig.id);
+      existing.state.rememberedFields = this.rememberedKeys(existing);
+      this.publish(existing);
+    }
+
+    for (const [id, service] of [...this.services]) {
+      if (!services.some((serviceConfig) => serviceConfig.id === id) && service.state.status === "stopped" && !service.busy) {
+        this.services.delete(id);
+        this.lastValues.delete(id);
+      }
     }
   }
 

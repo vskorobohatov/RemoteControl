@@ -148,3 +148,54 @@ describe("services file fields", () => {
     );
   });
 });
+
+describe("services include files", () => {
+  function withIncludes(mainYaml: string, includes: Record<string, string>): ReturnType<typeof loadConfig> & { root: string } {
+    const root = mkdtempSync(path.join(tmpdir(), "rc-include-"));
+    mkdirSync(path.join(root, "config", "services.d"), { recursive: true });
+    writeFileSync(path.join(root, "config", "config.yaml"), "server:\n  host: 127.0.0.1\n  port: 8790\n");
+    writeFileSync(path.join(root, "config", "services.yaml"), mainYaml);
+    for (const [name, body] of Object.entries(includes)) {
+      writeFileSync(path.join(root, "config", "services.d", name), body);
+    }
+    return Object.assign(loadConfig(root), { root });
+  }
+
+  it("merges services.d definitions and marks them owned", () => {
+    const config = withIncludes(BASE, {
+      "extra.yaml": `services:
+  - id: extra
+    name: Extra
+    start:
+      command: /opt/extra/start.sh
+`,
+    });
+    try {
+      assert.deepEqual(config.services.map((service) => service.id), ["my-service", "extra"]);
+      assert.deepEqual(config.ownedServiceIds, ["extra"]);
+    } finally {
+      rmSync(config.root, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses the same id in two files naming both", () => {
+    assert.throws(
+      () =>
+        withIncludes(BASE, {
+          "extra.yaml": BASE.replace("my-service", "my-service"),
+        }),
+      /duplicate service id my-service: defined in both .* and .*services\.d\/extra\.yaml/,
+    );
+  });
+
+  it("refuses a broken include file by name", () => {
+    assert.throws(
+      () =>
+        withIncludes(BASE, {
+          "broken.yaml": "services:\n  - id: broken\n",
+        }),
+      /broken\.yaml/,
+    );
+  });
+});
+

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
@@ -63,6 +63,10 @@ export interface AppConfig {
   metrics: MetricsConfig;
   update: UpdateConfig;
   services: ServiceConfig[];
+  /** The main services file every include directory is measured against. */
+  servicesFile: string;
+  /** Ids defined inside the include directory, i.e. editable through the builder. */
+  ownedServiceIds: string[];
 }
 
 export class ConfigError extends Error {}
@@ -299,6 +303,13 @@ const serviceSchema = z.object({
 
 const servicesFileSchema = z.object({ services: z.array(serviceSchema).min(0) });
 
+/** The one definition shape, shared by the services files and the builder's draft route. */
+export const serviceDefinitionSchema = serviceSchema;
+export type RawServiceDefinition = z.infer<typeof serviceDefinitionSchema>;
+
+/** Directory of the per-service include files the service builder owns. */
+export const SERVICE_INCLUDE_DIR_NAME = "services.d";
+
 export function expandEnvRefs(value: string, source: string): string {
   return value.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_match, name: string) => {
     const resolved = process.env[name];
@@ -451,6 +462,107 @@ function mapService(raw: RawService): ServiceConfig {
   };
 }
 
+export interface ServiceSource {
+  /** The file this definition was read from, absolute. */
+  file: string;
+  raw: RawServiceDefinition;
+}
+
+/**
+ * Every service definition of the install: the hand-written services file first, then each
+ * `*.yaml` in the include directory in name order. An id named twice is refused naming both files.
+ */
+function readServiceDefinitions(servicesPath: string): ServiceSource[] {
+  const sources: ServiceSource[] = [];
+  const seen = new Map<string, string>();
+
+  const take = (file: string, raws: RawServiceDefinition[]): void => {
+    for (const raw of raws) {
+      const previous = seen.get(raw.id);
+      if (previous !== undefined) {
+        throw new ConfigError(`duplicate service id ${raw.id}: defined in both ${previous} and ${file}`);
+      }
+      seen.set(raw.id, file);
+      sources.push({ file, raw });
+    }
+  };
+
+  take(servicesPath, parseServicesFile(servicesPath));
+
+  const includeDir = serviceIncludeDir(servicesPath);
+  if (existsSync(includeDir)) {
+    for (const entry of readdirSync(includeDir).sort()) {
+      if (!entry.endsWith(".yaml") && !entry.endsWith(".yml")) {
+        continue;
+      }
+      const file = path.join(includeDir, entry);
+      take(file, parseServicesFile(file));
+    }
+  }
+
+  return sources;
+}
+
+function parseServicesFile(file: string): RawServiceDefinition[] {
+  const parsed = servicesFileSchema.safeParse(readYamlFile(file));
+  if (!parsed.success) {
+    throw new ConfigError(`${file}: ${formatIssues(parsed.error)}`);
+  }
+  return parsed.data.services;
+}
+
+/** Parses one draft exactly like the services files are parsed, without reading anything. */
+export function parseServiceDraft(value: unknown): RawServiceDefinition {
+  const parsed = servicesFileSchema.safeParse({ services: [value] });
+  if (!parsed.success) {
+    throw new ConfigError(formatIssues(parsed.error));
+  }
+  const raw = parsed.data.services[0];
+  if (raw === undefined) {
+    throw new ConfigError("service definition missing");
+  }
+  return raw;
+}
+
+/** Validates an already-read file's contents, naming the file in the failure. */
+export function parseServiceFile(file: string, value: unknown): RawServiceDefinition[] {
+  const parsed = servicesFileSchema.safeParse(value);
+  if (!parsed.success) {
+    throw new ConfigError(`${file}: ${formatIssues(parsed.error)}`);
+  }
+  return parsed.data.services;
+}
+
+/** A definition back to the YAML shape stored on disk; zod defaults are persisted explicitly. */
+export function serviceDefinitionToYaml(raw: RawServiceDefinition): Record<string, unknown> {
+  return {
+    id: raw.id,
+    name: raw.name,
+    description: raw.description,
+    ...(raw.unit !== undefined ? { unit: raw.unit } : {}),
+    start: {
+      command: raw.start.command,
+      args: raw.start.args,
+      ...(raw.start.cwd !== undefined ? { cwd: raw.start.cwd } : {}),
+      env: raw.start.env,
+    },
+    stop: { signal: raw.stop.signal, grace_seconds: raw.stop.grace_seconds },
+    ...(raw.health !== undefined
+      ? { health: { url: raw.health.url, ready_timeout_seconds: raw.health.ready_timeout_seconds } }
+      : {}),
+    ...(raw.external_stop_command !== undefined
+      ? { external_stop_command: raw.external_stop_command, external_stop_args: raw.external_stop_args }
+      : {}),
+    /* The draft schema accepts the deprecated spellings; only `fields:` is ever written back. */
+    fields: raw.fields.map((field) => ({ ...field })),
+  };
+}
+
+/** The directory the per-service include files live in, next to the services file. */
+export function serviceIncludeDir(servicesPath: string): string {
+  return path.join(path.dirname(servicesPath), SERVICE_INCLUDE_DIR_NAME);
+}
+
 export function loadConfig(rootDir: string): AppConfig {
   loadDotEnv(path.join(rootDir, ".env"));
 
@@ -462,17 +574,12 @@ export function loadConfig(rootDir: string): AppConfig {
   const cfg = parsedConfig.data;
 
   const servicesPath = path.resolve(rootDir, cfg.services_file);
-  const parsedServices = servicesFileSchema.safeParse(readYamlFile(servicesPath));
-  if (!parsedServices.success) {
-    throw new ConfigError(`${servicesPath}: ${formatIssues(parsedServices.error)}`);
-  }
-
-  const services = parsedServices.data.services.map(mapService);
-  const ids = services.map((service) => service.id);
-  const duplicates = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
-  if (duplicates.length > 0) {
-    throw new ConfigError(`${servicesPath}: duplicate service ids: ${duplicates.join(", ")}`);
-  }
+  const sources = readServiceDefinitions(servicesPath);
+  const services = sources.map((source) => mapService(source.raw));
+  const includeDir = serviceIncludeDir(servicesPath);
+  const ownedServiceIds = sources
+    .filter((source) => source.file.startsWith(includeDir + path.sep))
+    .map((source) => source.raw.id);
 
   const dataDir = path.resolve(rootDir, cfg.storage.path);
 
@@ -516,6 +623,8 @@ export function loadConfig(rootDir: string): AppConfig {
       autoCheckMinutes: cfg.update.auto_check_minutes,
     },
     services,
+    servicesFile: servicesPath,
+    ownedServiceIds,
   };
 }
 

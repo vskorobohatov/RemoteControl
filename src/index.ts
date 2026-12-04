@@ -1,7 +1,7 @@
 import path from "node:path";
 import { readAppVersion } from "./appVersion.js";
 import { createServer } from "./api/server.js";
-import { ConfigError, loadConfig } from "./config.js";
+import { ConfigError, loadConfig, type AppConfig } from "./config.js";
 import { openDatabase } from "./db/connection.js";
 import { runMigrations } from "./db/migrations.js";
 import { EventBus } from "./lib/bus.js";
@@ -12,6 +12,7 @@ import { MetricsStore } from "./metrics/store.js";
 import { collectSystemInfo } from "./systeminfo.js";
 import { ServiceManager } from "./services/manager.js";
 import { FieldSecretStore } from "./services/keystore.js";
+import { ServiceRegistry } from "./services/registry.js";
 import { SessionStore } from "./users/sessions.js";
 import { UserRepository } from "./users/repository.js";
 import { UserService } from "./users/service.js";
@@ -20,8 +21,15 @@ import { UpdateService } from "./update/service.js";
 const rootDir = path.resolve(process.env.RC_ROOT_DIR ?? process.cwd());
 const startedAt = Date.now();
 
+function replaceIds(target: Set<string>, ids: readonly string[]): void {
+  target.clear();
+  for (const id of ids) {
+    target.add(id);
+  }
+}
+
 async function main(): Promise<void> {
-  const config = loadConfig(rootDir);
+  let config: AppConfig = loadConfig(rootDir);
   const db = openDatabase(config.storage.databasePath);
   const migrations = runMigrations(db);
   const bus = new EventBus();
@@ -29,24 +37,42 @@ async function main(): Promise<void> {
   const sampler = new MetricsSampler(config.metrics, store, bus);
   /* Secrets live in the database, so the store opens only after its table exists. */
   const serviceSecrets = new FieldSecretStore(db);
-  const services = new ServiceManager(config, bus, serviceSecrets);
+  /* The id sets a definition write refreshes: existing = every id known, owned = ids the
+     builder wrote itself. Both start from the config that was just loaded. */
+  const existingServiceIds = new Set(config.services.map((service) => service.id));
+  const ownedServiceIds = new Set(config.ownedServiceIds);
+  const services = new ServiceManager(config, bus, serviceSecrets, ownedServiceIds);
+  const registry = new ServiceRegistry(config.servicesFile, existingServiceIds, ownedServiceIds);
   const updates = new UpdateService(config, bus);
   const host = new HostControl();
   const sessions = new SessionStore(config.auth.sessionTtlMs, db);
   const users = new UserService(new UserRepository(db), sessions);
   const systemInfo = await collectSystemInfo(new GpuSampler(config.metrics.gpu), readAppVersion(rootDir), startedAt);
 
+  /* A definition write re-reads the whole config: if boot would refuse it, this throws and
+     the route reports the failure without having touched anything that is running. The id
+     sets are shared with the registry, so a created service becomes editable right away. */
+  const reloadConfig = (): void => {
+    config = loadConfig(rootDir);
+    replaceIds(existingServiceIds, config.services.map((service) => service.id));
+    replaceIds(ownedServiceIds, config.ownedServiceIds);
+    services.reload(config.services, ownedServiceIds);
+  };
+
   const app = await createServer({
     config,
     bus,
     store,
     services,
+    registry,
     updates,
     host,
     users,
     sessions,
     systemInfo,
     startedAt,
+    ownedServiceIds,
+    reloadConfig,
   });
 
   await services.adoptRunningUnits();
