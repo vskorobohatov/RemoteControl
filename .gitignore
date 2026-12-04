@@ -8,6 +8,7 @@ coverage/
 .env
 config/config.yaml
 config/services.yaml
+config/services.d/
 config/nginx.conf.local
 SETUP.local.md
 

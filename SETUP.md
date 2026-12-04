@@ -182,6 +182,7 @@ config/
 - A service that is not fully stopped cannot be edited - the edit button is disabled while it runs, and a manual `PUT` gets `409 stop <id> before editing it`. This keeps the definition on disk identical to what the running process was started with.
 - A saved definition is re-validated with the same schema boot uses; if the merged config would refuse to start, the write is rolled back and the form shows the reason (`400 refused: ...`). Stored secrets survive an edit - they live in the database, not in the YAML.
 - The builder's form shows the exact command line the service would run with its current defaults, so what you see is what systemd-run will spawn.
+- An existing hand-written service moves under builder ownership by moving its entry from `services.yaml` into `config/services.d/<id>.yaml` (the id may exist in only one place) and restarting the server; after that its card gains the edit button. Deprecated spellings (`model:`, `api_key_env:`) written back through the builder become plain `fields:` lists, and stored secrets are untouched - they are keyed by service id and field key in the database.
 
 ## 5. Root directory
 
