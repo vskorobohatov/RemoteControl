@@ -139,7 +139,8 @@
   min-width: 0;
 }
 
-/* On narrow screens the fields take the whole row and the copy buttons wrap below them. */
+/* On narrow screens the fields flex to fill the row beside their copy button, and the
+   40px touch targets keep every zone on a single line. */
 @include respond-to(narrow) {
   .modelSelect,
   .apiKey {
@@ -147,24 +148,9 @@
     min-width: 0;
   }
 
-  .modelValue {
+  .modelValue,
+  .linkUrl {
     min-width: 0;
     flex: 1 1 auto;
-  }
-
-  .linkUrl {
-    flex: 1 1 100%;
-  }
-
-  /* A lone copy button follows its field onto the next line instead of sitting
-     alone at the far end of a full-width row. */
-  .link,
-  .modelZone,
-  .keyZone {
-    flex-wrap: wrap;
-
-    > :last-child {
-      margin-left: auto;
-    }
   }
 }
