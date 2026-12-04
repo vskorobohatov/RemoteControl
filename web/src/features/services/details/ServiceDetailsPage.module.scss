@@ -1,0 +1,136 @@
+@use "../../../shared/styles" as *;
+
+.head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: space(2);
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-faint);
+}
+
+@each $name, $value in $tones {
+  .dot-#{$name} {
+    background: $value;
+  }
+}
+
+.dotBlink {
+  @include blink;
+}
+
+.key {
+  padding: 2px 6px;
+  border: 1px solid var(--border-default);
+  border-radius: radius(sm);
+  font-size: font-size(sm);
+  color: var(--text-dim);
+}
+
+.state {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: space(2);
+}
+
+.description {
+  margin: 0;
+  font-size: font-size(md);
+  color: var(--text-dim);
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: space(2);
+  min-width: 0;
+}
+
+.linkUrl {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: control(md, height);
+  padding: 0 9px;
+  border: 1px solid var(--border-default);
+  border-radius: radius(sm);
+  background: tone-alpha(primary, 0.05);
+  color: var(--tone-primary);
+  font-size: font-size(md);
+  display: inline-flex;
+  align-items: center;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+
+  &:hover {
+    border-color: tone-alpha(primary, 0.45);
+    background: tone-alpha(primary, 0.12);
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.section {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: font-size(md);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+}
+
+.emptySection {
+  margin: 0;
+  font-size: font-size(sm);
+  color: var(--text-faint);
+}
+
+.hint {
+  margin: 0;
+  font-size: font-size(sm);
+  color: var(--text-faint);
+}
+
+.secretZone {
+  display: flex;
+  align-items: flex-end;
+  gap: space(2);
+  min-width: 0;
+}
+
+.secretActions {
+  display: flex;
+  align-items: center;
+  gap: space(1);
+}
+
+.fieldControl {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@include respond-to(narrow) {
+  .linkUrl {
+    height: $touch-height;
+  }
+
+  .secretZone {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

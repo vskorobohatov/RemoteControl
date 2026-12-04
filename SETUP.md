@@ -139,7 +139,9 @@ services:
 
 ### Fields
 
-A field is one control on the card and exactly one way to change a start: it appends argv, fills an environment variable, or both. The browser sends its value back under the field's `key`; omitting it means "whatever this service last used", then the configured `default`. A value for a key the service does not declare is refused with a 400 that never echoes the value.
+A field is one control and exactly one way to change a start: it appends argv, fills an environment variable, or both. The dashboard card shows every field read-only - a `secret` only as dots with a copy button - and the service page (reached by **details**) is where a `select`, `text`, `int`, `toggle` or `secret` value is edited. The browser sends its value back under the field's `key`; omitting it means "whatever this service last used", then the configured `default`. A value for a key the service does not declare is refused with a 400 that never echoes the value.
+
+A secret is saved on the service page without starting anything: `PUT /api/services/:id/secret` with `{fieldKey, value}` writes (or clears, with an empty value) the stored secret directly. A running service keeps the environment it was spawned with; the saved value is what the next start reads.
 
 | Field key | Required | Notes |
 | --- | --- | --- |
@@ -178,11 +180,11 @@ config/
 ```
 
 - Every `*.yaml` inside `services.d/` has the same shape as `services.yaml` and is merged with it at boot, in file-name order. An id defined twice (in either file or across two include files) is a startup error naming both files.
-- **Only services living in `services.d/` are editable through the UI.** Cards for hand-written services show no edit button; their definitions stay exactly where you wrote them. A `PUT` against one of them returns `409`.
+- **Only services living in `services.d/` are editable through the UI.** Cards and service pages for hand-written services show no edit button; their definitions stay exactly where you wrote them. A `PUT` against one of them returns `409`.
 - A service that is not fully stopped cannot be edited - the edit button is disabled while it runs, and a manual `PUT` gets `409 stop <id> before editing it`. This keeps the definition on disk identical to what the running process was started with.
 - A saved definition is re-validated with the same schema boot uses; if the merged config would refuse to start, the write is rolled back and the form shows the reason (`400 refused: ...`). Stored secrets survive an edit - they live in the database, not in the YAML.
 - The builder's form shows the exact command line the service would run with its current defaults, so what you see is what systemd-run will spawn.
-- An existing hand-written service moves under builder ownership by moving its entry from `services.yaml` into `config/services.d/<id>.yaml` (the id may exist in only one place) and restarting the server; after that its card gains the edit button. Deprecated spellings (`model:`, `api_key_env:`) written back through the builder become plain `fields:` lists, and stored secrets are untouched - they are keyed by service id and field key in the database.
+- An existing hand-written service moves under builder ownership by moving its entry from `services.yaml` into `config/services.d/<id>.yaml` (the id may exist in only one place) and restarting the server; after that its service page gains the edit button. Deprecated spellings (`model:`, `api_key_env:`) written back through the builder become plain `fields:` lists, and stored secrets are untouched - they are keyed by service id and field key in the database.
 
 ## 5. Root directory
 
@@ -208,7 +210,7 @@ An empty database has no accounts, so `GET /api/auth/status` answers `needsBoots
 | Role | Dashboard | API routes it may call |
 | --- | --- | --- |
 | `admin` | everything, plus the **Accounts** page and the host *Controls* card | every route |
-| `manager` | cards with start/stop and logs, metrics, Settings without *Update now* and without host controls | services, logs, metrics, update status and check |
+| `manager` | cards with the on/off switch and **details** (where the logs are), metrics, Settings without *Update now* and without host controls | services, logs, secrets, metrics, update status and check |
 | `guest` | cards without metrics, logs or controls | `services:view` only |
 
 The dashboard reads the caller's permission list from `GET /api/auth/session` and hides exactly what the server would refuse. The SSE stream filters per connection the same way: `metrics` frames go only to roles holding `metrics:view`.
