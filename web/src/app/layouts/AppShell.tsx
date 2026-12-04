@@ -171,7 +171,7 @@ export function AppShell() {
               void rc.signOut();
             }}
           >
-            sign out
+            Sign Out
           </Button>
         </div>
       </div>

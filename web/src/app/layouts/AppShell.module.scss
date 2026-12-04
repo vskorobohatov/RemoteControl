@@ -307,25 +307,25 @@
   }
 
   .menuFooter {
-    display: grid;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: space(2);
-    justify-items: start;
     margin-top: auto;
     padding-top: space(4);
   }
 
   .mobileMenu .account {
-    width: 100%;
-    height: control(md, height);
+    width: auto;
+    height: $touch-height;
   }
 
+  /* Prose label, so it keeps its written case unlike the caps buttons. Full border:
+     it no longer sits flush against any edge now that the footer is a single row. */
   .mobileMenu .signOut {
-    width: 100%;
-    justify-content: flex-start;
-    border-radius: 0;
-    border-right: 0;
-    border-bottom: 0;
-    border-left: 0;
+    justify-content: center;
+    text-transform: none;
+    letter-spacing: 0.04em;
   }
 
   @media (prefers-reduced-motion: reduce) {
