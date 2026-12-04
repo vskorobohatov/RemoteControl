@@ -121,15 +121,16 @@
   gap: space(2);
 }
 
+/* The zone centers its two children; both get the same nudge down — half the height of
+   the label above the input — so the button lands on the input's line. */
 .fieldControl {
   flex: 1 1 auto;
   min-width: 0;
+  margin-top: calc((font-size(xs) * 1.3 + space(1)) / 2);
 }
 
-/* The input sits above its label and hint, so centering the zone on the whole field
-   would drop the button below the input's line by exactly that much. */
 .secretCopy {
-  margin-top: 28px;
+  margin-top: calc((font-size(xs) * 1.3 + space(1)) / 2);
 }
 
 @include respond-to(narrow) {
