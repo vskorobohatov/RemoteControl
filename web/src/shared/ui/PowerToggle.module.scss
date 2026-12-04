@@ -55,7 +55,8 @@
     }
   }
 
+  /* The knob may travel the full inner width, which a fixed 18px would not fill. */
   .on .knob {
-    transform: translateX(18px);
+    transform: translateX(38px);
   }
 }
