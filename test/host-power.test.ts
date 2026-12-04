@@ -35,7 +35,7 @@ const SYSTEM_INFO: SystemInfo = {
   vramTotalBytes: null,
 };
 
-const stubServices = { list: () => [], get: () => undefined, storedKeys: () => [] } as unknown as ServiceManager;
+const stubServices = { list: () => [], get: () => undefined, storedSecrets: () => [] } as unknown as ServiceManager;
 const stubStore = { latest: () => null, count: () => 0, history: () => [] } as unknown as MetricsStore;
 const stubUpdates = {
   status: () => ({}),

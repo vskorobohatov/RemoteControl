@@ -7,12 +7,12 @@ import { EventBus } from "../lib/bus.js";
 import { runCommand } from "../lib/run.js";
 import { checkHealth } from "./health.js";
 import { UnknownServiceError } from "./errors.js";
-import { resolveStartArgs, resolveStartApiKey } from "./model.js";
-import { ApiKeyStore } from "./keystore.js";
+import { resolveFieldInputs, resolveSecretEnv } from "./fields.js";
+import { FieldSecretStore } from "./keystore.js";
 import { serviceAccessLink } from "../lib/publicurl.js";
 import { SystemdSupervisor } from "./systemd.js";
 import type { ServiceExit } from "./systemd.js";
-import type { ServiceState, StoredApiKey } from "../types.js";
+import type { ServiceState, StoredFieldSecret, FieldSpec } from "../types.js";
 
 export interface ManagedService {
   config: ServiceConfig;
@@ -24,6 +24,17 @@ export interface ManagedService {
   readyConfirmed: boolean;
   startRequestedAt: number | null;
   busy: boolean;
+}
+
+function publicFields(serviceConfig: ServiceConfig): FieldSpec[] {
+  return serviceConfig.fields.map((field) => ({
+    key: field.key,
+    kind: field.kind,
+    label: field.label,
+    default: field.default,
+    options: field.options.map((option) => ({ value: option.value, label: option.label })),
+    env: field.env,
+  }));
 }
 
 function createManaged(config: AppConfig, serviceConfig: ServiceConfig): ManagedService {
@@ -44,13 +55,9 @@ function createManaged(config: AppConfig, serviceConfig: ServiceConfig): Managed
       health: null,
       logPath: path.join(config.logDir, `${serviceConfig.id}.log`),
       link: serviceAccessLink(config.server.publicUrl, serviceConfig.id),
-      modelOptions: serviceConfig.model
-        ? serviceConfig.model.options.map((option) => ({ value: option.value, label: option.label }))
-        : [],
-      modelDefault: serviceConfig.model?.default ?? null,
-      model: null,
-      apiKeyEnv: serviceConfig.apiKeyEnv,
-      apiKeyRemembered: false,
+      fields: publicFields(serviceConfig),
+      values: {},
+      rememberedFields: [],
     },
     supervisor: null,
     startedByUs: false,
@@ -64,30 +71,32 @@ function createManaged(config: AppConfig, serviceConfig: ServiceConfig): Managed
 
 export class ServiceManager {
   private readonly services = new Map<string, ManagedService>();
+  /** The non-secret field values of each service's last start, for the "reuse" path. */
+  private readonly lastValues = new Map<string, Record<string, string>>();
   readonly supervisor = new SystemdSupervisor();
 
   constructor(
     private readonly config: AppConfig,
     private readonly bus: EventBus,
-    private readonly keys: ApiKeyStore,
+    private readonly secrets: FieldSecretStore,
   ) {
     mkdirSync(this.config.logDir, { recursive: true });
     for (const serviceConfig of this.config.services) {
       const managed = createManaged(this.config, serviceConfig);
-      /* A key this service started with before this server came up is still its key. */
-      managed.state.apiKeyRemembered = this.keys.get(serviceConfig.id) !== null;
+      /* A secret this service started with before this server came up is still its secret. */
+      managed.state.rememberedFields = this.rememberedKeys(managed);
       this.services.set(serviceConfig.id, managed);
     }
   }
 
-  /** Forgets stored keys of services that the services file no longer names. */
-  pruneStoredKeys(): number {
-    return this.keys.pruneUnknown([...this.services.keys()]);
+  /** Forgets stored secrets of services that the services file no longer names. */
+  pruneStoredSecrets(): number {
+    return this.secrets.pruneUnknown([...this.services.keys()]);
   }
 
-  /** The remembered keys, for the one route the dashboard reads them back from. */
-  storedKeys(): StoredApiKey[] {
-    return this.keys.list();
+  /** The remembered secrets, for the one route the dashboard reads them back from. */
+  storedSecrets(): StoredFieldSecret[] {
+    return this.secrets.list();
   }
 
   list(): ServiceState[] {
@@ -129,7 +138,7 @@ export class ServiceManager {
   }
 
 
-  async start(id: string, model: string | null = null, apiKey: string | null = null): Promise<{ service: ServiceState; message: string }> {
+  async start(id: string, requested: Record<string, string> = {}): Promise<{ service: ServiceState; message: string }> {
     const service = this.services.get(id);
     if (!service) {
       throw new UnknownServiceError(id);
@@ -145,15 +154,25 @@ export class ServiceManager {
 
     /* Resolved before anything changes: an unknown choice is a refusal, not a service
        that half started and then reports a failure. */
-    const startArgs = resolveStartArgs(id, service.config.start, service.config.model, model, service.state.model);
-    const key = resolveStartApiKey(id, service.config.apiKeyEnv, apiKey, this.keys.get(id)?.apiKey ?? null);
-    const secretEnv: Record<string, string> =
-      key === null || service.config.apiKeyEnv === null ? {} : { [service.config.apiKeyEnv]: key };
+    const previous = this.lastValues.get(id) ?? {};
+    const resolved = resolveFieldInputs(id, service.config.start, service.config.fields, requested, previous);
+
+    const secrets: Record<string, string> = {};
+    for (const field of service.config.fields) {
+      if (field.kind !== "secret") {
+        continue;
+      }
+      const value = requested[field.key] ?? this.secrets.get(id, field.key)?.value ?? null;
+      if (value !== null) {
+        secrets[field.key] = value;
+      }
+    }
+    const secretEnv = resolveSecretEnv(service.config.fields, secrets);
 
     service.busy = true;
     service.state.status = "starting";
-    service.state.model = startArgs.model;
-    service.state.apiKeyRemembered = key !== null;
+    service.state.values = resolved.values;
+    service.state.rememberedFields = Object.keys(secrets);
     service.state.lastError = null;
     service.state.lastExitCode = null;
     service.readyConfirmed = false;
@@ -166,7 +185,7 @@ export class ServiceManager {
       const result = await this.supervisor.startUnit({
         unit: service.config.unit,
         command: service.config.start.command,
-        args: startArgs.args,
+        args: resolved.args,
         cwd: service.config.start.cwd,
         env: service.config.start.env,
         secretEnv,
@@ -183,6 +202,8 @@ export class ServiceManager {
         service.state.startedAt = null;
         service.state.managedBy = null;
         service.state.health = null;
+        /* Nothing spawned, so the database still holds exactly the old secrets: show those. */
+        service.state.rememberedFields = this.rememberedKeys(service);
         this.publish(service);
         return { service: { ...service.state }, message: `start failed: ${result.error}` };
       }
@@ -192,10 +213,14 @@ export class ServiceManager {
       if (!service.exited) {
         service.supervisor = result.supervisor;
       }
-      /* Only a start that actually spawned something earns a stored key: the value
-         lives in the database so the next start after a server restart finds it. */
-      if (key !== null && service.config.apiKeyEnv !== null) {
-        this.keys.set(id, service.config.apiKeyEnv, key);
+      this.lastValues.set(id, resolved.values);
+      /* Secrets only earn storage once a start actually spawned something: the values live in
+         the database so the next start after a server restart finds them. */
+      for (const field of service.config.fields) {
+        const value = secrets[field.key];
+        if (field.kind === "secret" && field.env !== null && value !== undefined) {
+          this.secrets.set(id, field.key, field.env, value);
+        }
       }
       await this.refresh(id);
       return { service: { ...service.state }, message: "start requested" };
@@ -203,9 +228,17 @@ export class ServiceManager {
       service.busy = false;
       service.state.status = "failed";
       service.state.lastError = String(error);
+      service.state.rememberedFields = this.rememberedKeys(service);
       this.publish(service);
       return { service: { ...service.state }, message: `start failed: ${String(error)}` };
     }
+  }
+
+  /** The secret fields of one service whose value the database holds. */
+  private rememberedKeys(service: ManagedService): string[] {
+    return service.config.fields
+      .filter((field) => field.kind === "secret" && this.secrets.get(service.config.id, field.key) !== null)
+      .map((field) => field.key);
   }
 
   /** Called from the systemd-run exit event, which is attached before the spawn is awaited. */

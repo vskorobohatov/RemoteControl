@@ -7,16 +7,23 @@ export class UnknownServiceError extends Error {
   }
 }
 
-/** Raised when a start names a model choice the service does not offer. */
-export class UnknownModelChoiceError extends Error {
-  public constructor(public readonly serviceId: string, public readonly choice: string) {
-    super(`unknown model choice for ${serviceId}: ${choice}`);
+/** Raised when a start names a choice a select field does not offer. */
+export class UnknownFieldChoiceError extends Error {
+  public constructor(public readonly serviceId: string, public readonly fieldKey: string, public readonly choice: string) {
+    super(`unknown choice "${choice}" for ${serviceId}.${fieldKey}`);
   }
 }
 
-/** Raised when a start carries a key for a service that declares no key environment. The message never echoes the key. */
-export class ApiKeyNotAllowedError extends Error {
-  public constructor(public readonly serviceId: string) {
-    super(`service ${serviceId} declares no api key environment`);
+/** Raised when a start carries a value for a field the service does not declare. Never echoes the value. */
+export class UnexpectedFieldValueError extends Error {
+  public constructor(public readonly serviceId: string, public readonly fieldKey: string) {
+    super(`service ${serviceId} declares no field "${fieldKey}"`);
+  }
+}
+
+/** Raised when a start carries an out-of-range int or a non-boolean toggle. Never echoes the value. */
+export class InvalidFieldValueError extends Error {
+  public constructor(public readonly serviceId: string, public readonly fieldKey: string) {
+    super(`invalid value for ${serviceId}.${fieldKey}`);
   }
 }

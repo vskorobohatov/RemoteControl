@@ -14,10 +14,6 @@ services:
       args: ["--port", "8092"]
       cwd: /opt/my-service
       env: {}                            # injected with --setenv, on top of RC_LOG_PATH
-    # Name the environment this service reads its api key from and the card offers a field
-    # to type it for one start. The value goes into the scope's environment, never into argv.
-    # Leaving the field empty reuses the key the service was last started with.
-    api_key_env: MY_SERVICE_API_KEY
     stop:
       signal: SIGINT                     # SIGINT | SIGTERM | SIGHUP, default SIGINT
       grace_seconds: 90                  # 1-900, default 60 -> systemd TimeoutStopSec
@@ -27,14 +23,41 @@ services:
     # Used when the service runs but was not started by RemoteControl (e.g. started by hand).
     external_stop_command: pkill
     external_stop_args: ["-f", "my-service/server.py"]
-    # Optional model selector: the card shows a dropdown, and each option's argv is appended
-    # to start.args on start. `default` must be one of the option values.
-    model:
-      default: small
-      options:
-        - value: small                   # [a-z0-9._-], max 64 chars, must be unique
-          label: Small · 1.1 GB          # what the dropdown shows
-          args: ["--family", "coder", "--model", "IQ1_M", "--yes"]
-        - value: large
-          label: Large · 2.7 GB
-          args: ["--family", "qwen", "--model", "IQ3_XXS", "--yes"]
+    # Optional fields: each one is a control on the card, and its value decides part of the
+    # start. A field appends argv, fills an environment variable, or does neither. Omitting a
+    # value on start reuses what the last start used, then the configured default.
+    fields:
+      - key: model                       # what the browser sends back on start
+        type: select                     # dropdown; each option's argv is appended to start.args
+        label: Model
+        default: small                   # must be one of the option values
+        options:
+          - value: small                 # [a-z0-9._-], max 64 chars, must be unique
+            label: Small · 1.1 GB        # what the dropdown shows
+            args: ["--family", "coder", "--model", "IQ1_M", "--yes"]
+          - value: large
+            label: Large · 2.7 GB
+            args: ["--family", "qwen", "--model", "IQ3_XXS", "--yes"]
+      # Name the environment this service reads its api key from and the card offers a field
+      # to type it for one start. The value goes into the scope's environment, never into argv.
+      # Leaving the field empty reuses the key the service was last started with.
+      - key: api_key
+        type: secret
+        label: API key
+        env: MY_SERVICE_API_KEY
+      - key: workers                     # number input; `--workers <value>` is appended
+        type: int
+        label: Workers
+        default: "4"
+        args: ["--workers"]
+      - key: verbose                     # checkbox; true_args is appended when it is on
+        type: toggle
+        label: Verbose
+        true_args: ["--verbose"]
+
+  # A second example: a plain service with no fields at all still works - the card shows
+  # only start, stop and log.
+  - id: my-plain-service
+    name: My Plain Service
+    start:
+      command: /opt/my-plain-service/run.sh

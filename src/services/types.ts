@@ -1,3 +1,5 @@
+import type { FieldKind } from "../types.js";
+
 export interface ServiceStartConfig {
   command: string;
   args: string[];
@@ -21,28 +23,40 @@ export interface ServiceExternalStopConfig {
   args: string[];
 }
 
-/** One option of a service's model selector: the argv it appends to `start.args`. */
-export interface ServiceModelOption {
+/** One option of a `select` field: the argv it appends to `start.args`. */
+export interface ServiceFieldOption {
   value: string;
   label: string;
   args: string[];
 }
 
-export interface ServiceModelConfig {
-  default: string;
-  options: ServiceModelOption[];
+/**
+ * One start option of a service. A field influences a start in exactly two ways:
+ * argv it appends (`args`/option args/`trueArgs`) and an environment it fills (`env`).
+ */
+export interface ServiceField {
+  key: string;
+  kind: FieldKind;
+  label: string;
+  default: string | null;
+  /** select only; empty for every other kind. */
+  options: ServiceFieldOption[];
+  /** Environment the value is injected into, or null. Secrets use this to avoid argv. */
+  env: string | null;
+  /** text/int: argv prefix placed before the value. */
+  args: string[];
+  /** toggle only: argv appended when the toggle is on. */
+  trueArgs: string[];
 }
 
 export interface ServiceConfig {
   id: string;
   name: string;
-  /** The environment variable the started command reads its api key from. `null` means the service takes no key. */
-  apiKeyEnv: string | null;
   description: string;
   unit: string;
   start: ServiceStartConfig;
   stop: ServiceStopConfig;
   health?: ServiceHealthConfig;
   externalStop?: ServiceExternalStopConfig;
-  model?: ServiceModelConfig;
+  fields: ServiceField[];
 }

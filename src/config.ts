@@ -4,7 +4,7 @@ import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 import { loadDotEnv } from "./lib/env.js";
 import { DATABASE_FILE_NAME } from "./db/connection.js";
-import type { ServiceConfig } from "./services/types.js";
+import type { ServiceConfig, ServiceField } from "./services/types.js";
 
 export interface ServerConfig {
   host: string;
@@ -181,29 +181,90 @@ const appConfigSchema = z.object({
 });
 
 /*
- * A model selector: the browser sends an option value back on start, and the argv that
- * option adds is decided here. The default has to be one of the options, otherwise the
- * "press start without choosing" path would resolve to a model that cannot be named.
+ * A start option of a service. The browser sends its value back on start under the field's
+ * key; what that value contributes to the command line (or to the environment) is decided here.
+ * A select's default has to be one of its options, otherwise the "press start without
+ * choosing" path would resolve to a choice that cannot be named.
  */
-const modelOptionSchema = z.object({
-  value: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/, "model value must be lowercase letters, digits, dots, underscores or dashes"),
+const FIELD_KEY_PATTERN = /^[a-z0-9][a-z0-9_]{0,31}$/;
+const ENV_NAME_PATTERN = /^[A-Z][A-Z0-9_]{0,63}$/;
+
+const fieldOptionSchema = z.object({
+  value: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/, "option value must be lowercase letters, digits, dots, underscores or dashes"),
   label: z.string().min(1).max(96),
   args: z.array(z.string().max(4096)).max(32).default([]),
 });
 
-const modelSchema = z
+const fieldBase = {
+  key: z.string().regex(FIELD_KEY_PATTERN, "field key must be lowercase letters, digits or underscores"),
+  label: z.string().min(1).max(96),
+};
+
+const selectFieldSchema = z
+  .object({
+    ...fieldBase,
+    type: z.literal("select"),
+    default: z.string(),
+    options: z.array(fieldOptionSchema).min(1).max(16),
+  })
+  .refine((field) => field.options.some((option) => option.value === field.default), {
+    message: "default must be one of the select options",
+  })
+  .refine((field) => new Set(field.options.map((option) => option.value)).size === field.options.length, {
+    message: "select option values must be unique",
+  });
+
+const secretFieldSchema = z.object({
+  ...fieldBase,
+  type: z.literal("secret"),
+  env: z.string().regex(ENV_NAME_PATTERN, "env must be an environment variable name"),
+});
+
+const textFieldSchema = z.object({
+  ...fieldBase,
+  type: z.literal("text"),
+  default: z.string().optional(),
+  args: z.array(z.string().max(4096)).max(32).default([]),
+  env: z.string().regex(ENV_NAME_PATTERN, "env must be an environment variable name").optional(),
+});
+
+const intFieldSchema = z.object({
+  ...fieldBase,
+  type: z.literal("int"),
+  default: z.string().optional(),
+  args: z.array(z.string().max(4096)).max(32).default([]),
+  env: z.string().regex(ENV_NAME_PATTERN, "env must be an environment variable name").optional(),
+});
+
+const toggleFieldSchema = z.object({
+  ...fieldBase,
+  type: z.literal("toggle"),
+  default: z.enum(["true", "false"]).optional(),
+  true_args: z.array(z.string().max(4096)).max(32).default([]),
+});
+
+const fieldSchema = z.discriminatedUnion("type", [
+  selectFieldSchema,
+  secretFieldSchema,
+  textFieldSchema,
+  intFieldSchema,
+  toggleFieldSchema,
+]);
+
+/* Deprecated spellings kept working so an existing services.yaml loads unchanged:
+   `model:` is one select field and `api_key_env:` is one secret field. */
+const legacyModelOptionSchema = fieldOptionSchema;
+const legacyModelSchema = z
   .object({
     default: z.string(),
-    options: z.array(modelOptionSchema).min(1).max(16),
+    options: z.array(legacyModelOptionSchema).min(1).max(16),
   })
-  .refine(
-    (model) => model.options.some((option) => option.value === model.default),
-    { message: "model.default must be one of model.options" },
-  )
-  .refine(
-    (model) => new Set(model.options.map((option) => option.value)).size === model.options.length,
-    { message: "model.options values must be unique" },
-  )
+  .refine((model) => model.options.some((option) => option.value === model.default), {
+    message: "model.default must be one of model.options",
+  })
+  .refine((model) => new Set(model.options.map((option) => option.value)).size === model.options.length, {
+    message: "model.options values must be unique",
+  })
   .optional();
 
 const serviceSchema = z.object({
@@ -231,8 +292,9 @@ const serviceSchema = z.object({
     .optional(),
   external_stop_command: z.string().min(1).optional(),
   external_stop_args: z.array(z.string().max(4096)).max(64).default([]),
-  api_key_env: z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/, "api_key_env must be an environment variable name").optional(),
-  model: modelSchema,
+  fields: z.array(fieldSchema).max(16).default([]),
+  api_key_env: z.string().regex(ENV_NAME_PATTERN, "api_key_env must be an environment variable name").optional(),
+  model: legacyModelSchema,
 });
 
 const servicesFileSchema = z.object({ services: z.array(serviceSchema).min(0) });
@@ -259,7 +321,107 @@ function readYamlFile(filePath: string): unknown {
   }
 }
 
-function mapService(raw: z.infer<typeof serviceSchema>): ServiceConfig {
+type RawField = z.infer<typeof fieldSchema>;
+type RawService = z.infer<typeof serviceSchema>;
+
+function mapField(serviceId: string, raw: RawField): ServiceField {
+  const expand = (values: string[], source: string): string[] => values.map((value) => expandEnvRefs(value, source));
+  const where = `service ${serviceId} field ${raw.key}`;
+
+  switch (raw.type) {
+    case "select":
+      return {
+        key: raw.key,
+        kind: "select",
+        label: raw.label,
+        default: raw.default,
+        options: raw.options.map((option) => ({
+          value: option.value,
+          label: option.label,
+          args: expand(option.args, `${where}.args`),
+        })),
+        env: null,
+        args: [],
+        trueArgs: [],
+      };
+    case "secret":
+      return { key: raw.key, kind: "secret", label: raw.label, default: null, options: [], env: raw.env, args: [], trueArgs: [] };
+    case "text":
+    case "int":
+      return {
+        key: raw.key,
+        kind: raw.type,
+        label: raw.label,
+        default: raw.default ?? null,
+        options: [],
+        env: raw.env ?? null,
+        args: expand(raw.args, `${where}.args`),
+        trueArgs: [],
+      };
+    case "toggle":
+      return {
+        key: raw.key,
+        kind: "toggle",
+        label: raw.label,
+        default: raw.default ?? null,
+        options: [],
+        env: null,
+        args: [],
+        trueArgs: expand(raw.true_args, `${where}.true_args`),
+      };
+  }
+}
+
+/** `fields:` plus the deprecated `model:` / `api_key_env:` spellings, in one list. */
+function mapFields(raw: RawService): ServiceField[] {
+  const fields = raw.fields.map((field) => mapField(raw.id, field));
+  const declared = new Set(fields.map((field) => field.key));
+
+  if (raw.model) {
+    if (declared.has("model")) {
+      throw new ConfigError(`service ${raw.id}: model: and a fields entry with key model cannot both be used`);
+    }
+    fields.push({
+      key: "model",
+      kind: "select",
+      label: "Model",
+      default: raw.model.default,
+      options: raw.model.options.map((option) => ({
+        value: option.value,
+        label: option.label,
+        args: option.args.map((arg) => expandEnvRefs(arg, `service ${raw.id}.model.args`)),
+      })),
+      env: null,
+      args: [],
+      trueArgs: [],
+    });
+  }
+
+  if (raw.api_key_env !== undefined) {
+    if (declared.has("api_key")) {
+      throw new ConfigError(`service ${raw.id}: api_key_env: and a fields entry with key api_key cannot both be used`);
+    }
+    fields.push({
+      key: "api_key",
+      kind: "secret",
+      label: "API key",
+      default: null,
+      options: [],
+      env: raw.api_key_env,
+      args: [],
+      trueArgs: [],
+    });
+  }
+
+  const keys = fields.map((field) => field.key);
+  const duplicates = [...new Set(keys.filter((key, index) => keys.indexOf(key) !== index))];
+  if (duplicates.length > 0) {
+    throw new ConfigError(`service ${raw.id}: duplicate field keys: ${duplicates.join(", ")}`);
+  }
+  return fields;
+}
+
+function mapService(raw: RawService): ServiceConfig {
   return {
     id: raw.id,
     name: raw.name,
@@ -284,19 +446,8 @@ function mapService(raw: z.infer<typeof serviceSchema>): ServiceConfig {
           args: raw.external_stop_args.map((arg) => expandEnvRefs(arg, `service ${raw.id}.external_stop_args`)),
         }
       : undefined,
-    /* A variable name, so no ${ENV} expansion: the browser fills the value, this only says
-       which name the value is put into. */
-    apiKeyEnv: raw.api_key_env ?? null,
-    model: raw.model
-      ? {
-          default: raw.model.default,
-          options: raw.model.options.map((option) => ({
-            value: option.value,
-            label: option.label,
-            args: option.args.map((arg) => expandEnvRefs(arg, `service ${raw.id}.model.args`)),
-          })),
-        }
-      : undefined,
+    /* A secret field names only the environment its value is put into; the browser fills the value. */
+    fields: mapFields(raw),
   };
 }
 

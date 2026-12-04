@@ -1,66 +1,110 @@
-import { useState } from "react";
-import type { ServiceState } from "@server/types";
+import { useEffect, useState } from "react";
+import type { FieldSpec, ServiceState } from "@server/types";
 import { Actions } from "@shared/ui/Actions";
 import { Button } from "@shared/ui/Button";
 import { Card } from "@shared/ui/Card";
 import { classnames } from "@shared/ui/controls";
 import { LogViewer } from "@shared/ui/LogViewer";
 import { Message } from "@shared/ui/Message";
-import { Select } from "@shared/ui/Select";
 import { StatusPill } from "@shared/ui/Status";
 import { CheckIcon, CopyIcon } from "@shared/ui/icons";
-import { PasswordInput } from "@shared/ui/TextInput";
 import { useCopyFlash } from "@shared/hooks/useCopyFlash";
 import { useLogFeed } from "@shared/hooks/useLogFeed";
 import { fetchLog } from "../api";
 import { STATUS_TONE, TRANSITIONAL } from "../status";
+import { FieldControl, initialFieldValue } from "./FieldControl";
 import styles from "./ServiceCard.module.scss";
 
 const LOG_BYTES = 65_536;
 
+/** Stored secrets arrive keyed by service and field so each secret input prefills itself. */
+export type StoredSecrets = Record<string, Record<string, string>>;
+
+function draftOf(fields: readonly FieldSpec[], stored: Record<string, string>): Record<string, string> {
+  const draft: Record<string, string> = {};
+  for (const field of fields) {
+    draft[field.key] = (field.kind === "secret" ? stored[field.key] : undefined) ?? initialFieldValue(field);
+  }
+  return draft;
+}
+
+/** The copy affordance of a non-secret value: the text in a selectable box, the button beside it. */
+function ValueCopy({ label, value }: { label: string; value: string }) {
+  const copy = useCopyFlash();
+  return (
+    <div className={styles.valueZone}>
+      <code className={styles.valueText}>{value}</code>
+      <Button
+        variant="icon"
+        size="md"
+        active={copy.copied}
+        glyph={copy.copied ? <CheckIcon /> : <CopyIcon />}
+        onClick={() => void copy.copy(value)}
+        aria-label={copy.copied ? "value copied" : `copy ${label}`}
+        title={copy.copied ? "value copied" : `copy ${label}`}
+      />
+    </div>
+  );
+}
+
+/** The masked input keeps the secret; only its copy button sits beside it. */
+function SecretCopyButton({ field, value }: { field: FieldSpec; value: string }) {
+  const copy = useCopyFlash();
+  return (
+    <Button
+      variant="icon"
+      size="md"
+      disabled={value.length === 0}
+      active={copy.copied}
+      glyph={copy.copied ? <CheckIcon /> : <CopyIcon />}
+      onClick={() => void copy.copy(value)}
+      aria-label={copy.copied ? "secret copied" : `copy ${field.label}`}
+      title={copy.copied ? "secret copied" : `copy ${field.label}`}
+    />
+  );
+}
+
 interface ServiceCardProps {
   service: ServiceState;
-  storedKey: string | null;
+  storedSecrets: Record<string, string>;
   canControl: boolean;
   canViewLogs: boolean;
   animate?: boolean;
-  onStart: (id: string, model: string | null, apiKey: string | null) => Promise<void>;
+  onStart: (id: string, values: Record<string, string>) => Promise<void>;
   onStop: (id: string) => Promise<void>;
 }
 
-export function ServiceCard({ service, storedKey, canControl, canViewLogs, animate, onStart, onStop }: ServiceCardProps) {
+export function ServiceCard({ service, storedSecrets, canControl, canViewLogs, animate, onStart, onStop }: ServiceCardProps) {
   const log = useLogFeed({
     fetch: () => fetchLog(service.id, LOG_BYTES),
     id: service.id,
     logPath: service.logPath,
   });
   const linkCopy = useCopyFlash();
-  const modelCopy = useCopyFlash();
-  const keyCopy = useCopyFlash();
 
   const tone = STATUS_TONE[service.status];
   const transitional = TRANSITIONAL.has(service.status);
   const running = service.status !== "stopped";
   const startDisabled = transitional || service.status === "ready" || service.status === "running";
   const linkUrl = service.link;
-  const hasModel = service.modelOptions.length > 0;
-  const [modelChoice, setModelChoice] = useState(service.modelDefault ?? "");
-  const modelName = service.model ?? modelChoice;
-  const keyEnv = service.apiKeyEnv;
-  const takesKey = keyEnv !== null;
-  /* Nothing typed yet means the key this service was last started with, which the
-     provider fetched beside the service list; a typed value takes over from then on. */
-  const [typedKey, setTypedKey] = useState<string | null>(null);
-  const apiKey = typedKey ?? storedKey ?? "";
-  /* A key belongs to a start, so the field is editable exactly while Start is offered. */
-  const keyDisabled = takesKey && startDisabled;
-  /* The selector belongs to a start the same way: a running service already picked one. */
-  const offerSelector = hasModel && !startDisabled;
-  const keyHint = keyDisabled
-    ? "stop the service to change the key"
-    : apiKey.length > 0
-      ? "the key of the last start · typing replaces it"
-      : "empty reuses the key of the last start";
+  const [draft, setDraft] = useState<Record<string, string>>(() => draftOf(service.fields, storedSecrets));
+  const setValue = (key: string, value: string): void => setDraft((previous) => ({ ...previous, [key]: value }));
+
+  /* Stored secrets land after the first render; a secret field nobody has typed into
+     still takes them. A field the operator cleared stays cleared. */
+  useEffect(() => {
+    setDraft((previous) => {
+      const next = { ...previous };
+      for (const field of service.fields) {
+        const stored = field.kind === "secret" ? storedSecrets[field.key] : undefined;
+        if (stored !== undefined && next[field.key] === initialFieldValue(field)) {
+          next[field.key] = stored;
+        }
+      }
+      const unchanged = Object.keys(next).every((key) => next[key] === previous[key]);
+      return unchanged ? previous : next;
+    });
+  }, [service.fields, storedSecrets]);
 
   return (
     <Card accent={tone ?? undefined} animate={animate}>
@@ -109,71 +153,30 @@ export function ServiceCard({ service, storedKey, canControl, canViewLogs, anima
 
       {service.lastError !== null ? <Message tone="danger">{service.lastError}</Message> : null}
 
-      {hasModel ? (
-        <div className={styles.modelZone}>
-          <code className={styles.modelValue}>{modelName}</code>
-          <Button
-            variant="icon"
-            size="md"
-            active={modelCopy.copied}
-            glyph={modelCopy.copied ? <CheckIcon /> : <CopyIcon />}
-            onClick={() => void modelCopy.copy(modelName)}
-            aria-label={modelCopy.copied ? "model copied" : "copy model name"}
-            title={modelCopy.copied ? "model copied" : "copy model name"}
-          />
-        </div>
-      ) : null}
+      {service.fields.map((field) => {
+        const value = draft[field.key] ?? "";
+        if (field.kind === "secret") {
+          return (
+            <div key={field.key} className={styles.fieldZone}>
+              <FieldControl field={field} value={value} disabled={startDisabled} onChange={(next) => setValue(field.key, next)} />
+              <SecretCopyButton field={field} value={value} />
+            </div>
+          );
+        }
 
-      {offerSelector ? (
-        <Select
-          className={styles.modelSelect}
-          size="md"
-          label="model"
-          options={service.modelOptions}
-          value={modelChoice}
-          onChange={(value) => setModelChoice(value)}
-        />
-      ) : null}
-
-      {takesKey ? (
-        <div className={styles.keyZone}>
-          <PasswordInput
-            className={styles.apiKey}
-            size="md"
-            label={`api key · ${keyEnv ?? ""}`}
-            hint={keyHint}
-            disabled={keyDisabled}
-            value={apiKey}
-            autoComplete="off"
-            onChange={(event) => setTypedKey(event.target.value)}
-          />
-          <Button
-            variant="icon"
-            size="md"
-            disabled={apiKey.length === 0}
-            active={keyCopy.copied}
-            glyph={keyCopy.copied ? <CheckIcon /> : <CopyIcon />}
-            onClick={() => void keyCopy.copy(apiKey)}
-            aria-label={keyCopy.copied ? "api key copied" : "copy api key"}
-            title={keyCopy.copied ? "api key copied" : "copy api key"}
-          />
-        </div>
-      ) : null}
+        const shown = service.values[field.key] ?? null;
+        return (
+          <div key={field.key}>
+            {shown !== null && field.kind === "select" ? <ValueCopy label={field.label} value={shown} /> : null}
+            <FieldControl field={field} value={value} disabled={startDisabled} onChange={(next) => setValue(field.key, next)} />
+          </div>
+        );
+      })}
 
       <Actions>
         {canControl ? (
           <>
-            <Button
-              variant="success"
-              disabled={startDisabled}
-              onClick={() =>
-                void onStart(
-                  service.id,
-                  hasModel && modelChoice.length > 0 ? modelChoice : null,
-                  takesKey && apiKey.length > 0 ? apiKey : null,
-                )
-              }
-            >
+            <Button variant="success" disabled={startDisabled} onClick={() => void onStart(service.id, draft)}>
               Start
             </Button>
             <Button variant="danger" disabled={transitional || !running} onClick={() => void onStop(service.id)}>

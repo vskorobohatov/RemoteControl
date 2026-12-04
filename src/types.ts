@@ -67,9 +67,22 @@ export interface ServiceHealth {
   error: string | null;
 }
 
-export interface ModelOption {
+export type FieldKind = "select" | "secret" | "text" | "int" | "toggle";
+
+export interface FieldOption {
   value: string;
   label: string;
+}
+
+/** One start option of a service, as the client may see it - never the argv it contributes. */
+export interface FieldSpec {
+  key: string;
+  kind: FieldKind;
+  label: string;
+  default: string | null;
+  options: FieldOption[];
+  /** The environment a filled value is injected into, or null when the field has no env. */
+  env: string | null;
 }
 
 export interface ServiceState {
@@ -87,13 +100,11 @@ export interface ServiceState {
   health: ServiceHealth | null;
   logPath: string;
   link: string | null;
-  modelOptions: ModelOption[];
-  modelDefault: string | null;
-  model: string | null;
-  /** The name of the environment a start reads its key from - never the value. */
-  apiKeyEnv: string | null;
-  /** True while the database holds a key typed for a previous start of the service. */
-  apiKeyRemembered: boolean;
+  fields: FieldSpec[];
+  /** The resolved value of each non-secret field of the current or last start. */
+  values: Record<string, string>;
+  /** Field keys whose secret value the database holds from a previous start. Never the value. */
+  rememberedFields: string[];
 }
 
 export interface LogPage {
@@ -109,16 +120,17 @@ export interface ServiceActionResponse {
   message: string;
 }
 
-/** A row of the service_keys table: the key a service was last started with. */
-export interface StoredApiKey {
+/** A row of the service_field_secrets table: the secret a service was last started with. */
+export interface StoredFieldSecret {
   serviceId: string;
+  fieldKey: string;
   envName: string;
-  apiKey: string;
+  value: string;
   updatedAt: number;
 }
 
 export interface ServiceKeysResponse {
-  keys: StoredApiKey[];
+  keys: StoredFieldSecret[];
 }
 
 export interface ApiErrorResponse {

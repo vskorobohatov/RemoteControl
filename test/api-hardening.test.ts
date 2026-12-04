@@ -9,7 +9,7 @@ import { bearerOrTokenParam } from "../src/auth/middleware.js";
 import { openDatabase } from "../src/db/connection.js";
 import { runMigrations } from "../src/db/migrations.js";
 import { EventBus } from "../src/lib/bus.js";
-import { UnknownServiceError, UnknownModelChoiceError, ApiKeyNotAllowedError } from "../src/services/errors.js";
+import { UnknownServiceError, UnknownFieldChoiceError, UnexpectedFieldValueError } from "../src/services/errors.js";
 import { UserRepository } from "../src/users/repository.js";
 import { SessionStore } from "../src/users/sessions.js";
 import { UserService } from "../src/users/service.js";
@@ -26,15 +26,15 @@ const INTERNAL_DETAIL = "sqlite disk I/O error at /var/lib/remotecontrol/remotec
 const stubServices = {
   list: () => [],
   get: () => undefined,
-  storedKeys: () => [
-    { serviceId: "my-service", envName: "MY_SERVICE_API_KEY", apiKey: "stored-key", updatedAt: 1_000 },
+  storedSecrets: () => [
+    { serviceId: "my-service", fieldKey: "api_key", envName: "MY_SERVICE_API_KEY", value: "stored-key", updatedAt: 1_000 },
   ],
-  start: (id: string, model: string | null, apiKey: string | null) => {
+  start: (id: string, values: Record<string, string>) => {
     if (id === "pick") {
-      throw new UnknownModelChoiceError(id, model ?? "default");
+      throw new UnknownFieldChoiceError(id, "model", values.model ?? "default");
     }
-    if (id === "plain" && apiKey !== null) {
-      throw new ApiKeyNotAllowedError(id);
+    if (id === "plain" && Object.keys(values).length > 0) {
+      throw new UnexpectedFieldValueError(id, Object.keys(values)[0] ?? "unknown");
     }
     throw new UnknownServiceError(id);
   },
@@ -328,8 +328,9 @@ describe("stored api keys", () => {
           keys: [
             {
               serviceId: "my-service",
+              fieldKey: "api_key",
               envName: "MY_SERVICE_API_KEY",
-              apiKey: "stored-key",
+              value: "stored-key",
               updatedAt: 1_000,
             },
           ],
@@ -375,24 +376,24 @@ describe("error responses", () => {
     }
   });
 
-  it("rejects a start body that is not a model choice", async () => {
+  it("rejects a start body whose values are not strings", async () => {
     const fixture = await testApp();
     try {
       const admin = await bootstrapAdmin(fixture.app);
 
-      const notAString = await request(fixture.app, "POST", "/api/services/nope/start", admin.token, { model: 42 });
+      const notAString = await request(fixture.app, "POST", "/api/services/nope/start", admin.token, { values: { model: 42 } });
       assert.equal(notAString.statusCode, 400);
       assert.ok(!notAString.body.includes("sqlite"), "the rejection must stay readable");
 
-      const emptyChoice = await request(fixture.app, "POST", "/api/services/nope/start", admin.token, { model: "" });
-      assert.equal(emptyChoice.statusCode, 400);
+      const emptyKey = await request(fixture.app, "POST", "/api/services/nope/start", admin.token, { values: { "": "x" } });
+      assert.equal(emptyKey.statusCode, 400);
 
       const tooLong = await request(
         fixture.app,
         "POST",
         "/api/services/nope/start",
         admin.token,
-        { model: "m".repeat(65) },
+        { values: { model: "m".repeat(4097) } },
       );
       assert.equal(tooLong.statusCode, 400);
     } finally {
@@ -400,20 +401,19 @@ describe("error responses", () => {
     }
   });
 
-  it("maps an unknown model choice to a plain 400", async () => {
+  it("maps an unknown field choice to a plain 400", async () => {
     const fixture = await testApp();
     try {
       const admin = await bootstrapAdmin(fixture.app);
-      const started = await request(fixture.app, "POST", "/api/services/pick/start", admin.token, { model: "turbo" });
+      const started = await request(fixture.app, "POST", "/api/services/pick/start", admin.token, { values: { model: "turbo" } });
       assert.equal(started.statusCode, 400);
-      assert.deepEqual(started.json(), { error: "unknown model choice" });
-      assert.ok(!started.body.includes("turbo"), "the choice is not echoed back");
+      assert.deepEqual(started.json(), { error: 'unknown choice "turbo" for pick.model' });
     } finally {
       await fixture.cleanup();
     }
   });
 
-  it("refuses a start key for a service that declares none", async () => {
+  it("refuses a value for a field that the service does not declare", async () => {
     const fixture = await testApp();
     try {
       const admin = await bootstrapAdmin(fixture.app);
@@ -423,13 +423,13 @@ describe("error responses", () => {
         "POST",
         "/api/services/plain/start",
         admin.token,
-        { api_key: "a-key-the-service-never-asked-for" },
+        { values: { api_key: "a-value-the-service-never-asked-for" } },
       );
       assert.equal(refused.statusCode, 400);
-      assert.deepEqual(refused.json(), { error: "service takes no api key" });
+      assert.deepEqual(refused.json(), { error: 'service plain declares no field "api_key"' });
       assert.ok(
-        !refused.body.includes("a-key-the-service-never-asked-for"),
-        "a rejected key is never echoed back",
+        !refused.body.includes("a-value-the-service-never-asked-for"),
+        "a rejected value is never echoed back",
       );
 
       const tooLong = await request(
@@ -437,7 +437,7 @@ describe("error responses", () => {
         "POST",
         "/api/services/plain/start",
         admin.token,
-        { api_key: "k".repeat(4097) },
+        { values: { api_key: "k".repeat(4097) } },
       );
       assert.equal(tooLong.statusCode, 400);
     } finally {

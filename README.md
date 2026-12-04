@@ -50,7 +50,7 @@ The real config files are gitignored on purpose, so a fresh clone has to copy th
 - Start: `systemd-run --user --scope` with your configured kill signal, grace period, cwd and env; stdout/stderr land in `logs/<id>.log`.
 - Stop: `systemctl --user stop <unit>.scope`. Services started by hand can be stopped via `external_stop_command`.
 - Status follows the health checks: `starting` until `health.url` answers, `ready` once it does, `degraded` when a ready service stops answering, `failed` with `lastExitCode` on a non-zero exit.
-- A service may declare a `model:` selector (a dropdown whose option argv is appended to `start.args`) and an `api_key_env:` (the card then offers a key field for one start; the value goes into the scope's environment, never into argv or `--setenv`, which `ps` would expose).
+- A service may declare `fields:` - declarative start options rendered as card controls (`select`, `secret`, `text`, `int`, `toggle`). Each field either appends argv or fills an environment variable, so a new kind of option needs no schema change. A `secret` value goes into the scope's environment, never into argv or `--setenv`, which `ps` would expose.
 - On startup, units that are already active are adopted as external instead of restarted.
 
 Statuses: `stopped`, `starting`, `running`, `ready`, `degraded`, `stopping`, `failed`, `external`.

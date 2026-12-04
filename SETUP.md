@@ -86,7 +86,6 @@ services:
       args: ["--port", "8092"]
       cwd: /opt/my-service
       env: {}
-    api_key_env: MY_SERVICE_API_KEY   # optional; see the note below
     stop:
       signal: SIGINT                  # SIGINT | SIGTERM | SIGHUP, default SIGINT
       grace_seconds: 90               # 1-900, default 60 -> systemd TimeoutStopSec
@@ -95,15 +94,31 @@ services:
       ready_timeout_seconds: 300      # 5-3600, default 120
     external_stop_command: pkill      # used when the service runs but this server did not start it
     external_stop_args: ["-f", "my-service/server.py"]
-    model:                            # optional dropdown; each option's argv is appended to start.args
-      default: small
-      options:
-        - value: small                # [a-z0-9._-], max 64 chars, must be unique
-          label: Small · 1.1 GB       # what the dropdown shows
-          args: ["--family", "coder", "--model", "IQ1_M", "--yes"]
-        - value: large
-          label: Large · 2.7 GB
-          args: ["--family", "qwen", "--model", "IQ3_XXS", "--yes"]
+    fields:                           # optional; each field is one control on the card
+      - key: model                    # what the browser sends back on start
+        type: select                  # dropdown; the chosen option's argv is appended to start.args
+        label: Model
+        default: small                # must be one of the option values
+        options:
+          - value: small              # [a-z0-9._-], max 64 chars, must be unique
+            label: Small · 1.1 GB     # what the dropdown shows
+            args: ["--family", "coder", "--model", "IQ1_M", "--yes"]
+          - value: large
+            label: Large · 2.7 GB
+            args: ["--family", "qwen", "--model", "IQ3_XXS", "--yes"]
+      - key: api_key
+        type: secret                  # masked input; the value goes into env, never argv
+        label: API key
+        env: MY_SERVICE_API_KEY
+      - key: workers
+        type: int                     # number input; `--workers <value>` is appended
+        label: Workers
+        default: "4"
+        args: ["--workers"]
+      - key: verbose
+        type: toggle                  # checkbox; true_args is appended when it is on
+        label: Verbose
+        true_args: ["--verbose"]
 ```
 
 | Key | Required | Notes |
@@ -116,14 +131,30 @@ services:
 | `start.args` | no | passed verbatim, no shell parsing |
 | `start.cwd` | no | becomes `systemd-run --working-directory` |
 | `start.env` | no | injected with `--setenv`, on top of `RC_LOG_PATH`; the values in `.env` are already in this server's environment and the scope inherits them, so a key a service reads from its own environment needs no entry here at all — keeping it out of `argv` keeps `ps` from showing it to every user |
-| `api_key_env` | no | makes the card offer an api-key field for one start. The typed value is handed to the scope through the supervisor's own environment, never as an argument and never as `--setenv`. An empty field reuses the key the service was last started with (kept in the database); a service without this key refuses a start that carries a key |
 | `stop.signal` | no | delivered to the whole control group (`KillMode=control-group`) |
 | `stop.grace_seconds` | no | systemd escalates to SIGKILL after this |
 | `health` | no | without it a running unit is reported as `running`; with it, as `ready` only when the URL answers |
 | `external_stop_command` | no | spawned directly (as argv, never through a shell) when the unit is not active but the process was started by hand |
-| `model` | no | a model selector; the chosen option's argv is appended to `start.args`, so the api key and the port the health check dials stay in place whichever model runs. An omitted choice reuses the last start's model, then the configured `default` |
+| `fields` | no | the start options of the service; see the field table below |
 
-Duplicate ids are rejected at startup: `duplicate service ids: a, b`.
+### Fields
+
+A field is one control on the card and exactly one way to change a start: it appends argv, fills an environment variable, or both. The browser sends its value back under the field's `key`; omitting it means "whatever this service last used", then the configured `default`. A value for a key the service does not declare is refused with a 400 that never echoes the value.
+
+| Field key | Required | Notes |
+| --- | --- | --- |
+| `key` | yes | `[a-z0-9_]`, max 32 chars, unique per service; the name in the start body |
+| `type` | yes | `select`, `secret`, `text`, `int` or `toggle` |
+| `label` | yes | what the control shows |
+| `default` | no | for `select` it must be one of the option values; a `secret` has none |
+| `options` | select | 1-16 entries: `value`, `label`, and the `args` that option appends to `start.args` |
+| `env` | secret (yes) / text, int (no) | environment the value is injected into through the supervisor's own environment — never as an argument and never as `--setenv` |
+| `args` | no | text/int: argv prefix placed before the value; a field with `env` contributes no argv |
+| `true_args` | no | toggle only: argv appended when the box is checked |
+
+Duplicate ids are rejected at startup: `duplicate service ids: a, b`. So are duplicate field keys, a select default outside its options, and using both a `fields:` entry and the deprecated spelling of the same concept.
+
+The older per-service spellings still load and are normalized into fields — `model:` becomes one `select` field with key `model`, `api_key_env:` one `secret` field with key `api_key` — but new services should write `fields:`.
 
 ### Service links
 
@@ -373,10 +404,10 @@ Every response carries `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Po
 | GET | `/api/system` | `metrics:view` — hostname, CPU model, core count, GPU identity, `server.publicUrl` |
 | GET | `/api/services` | `services:view` — all services with status and the derived access `link` |
 | GET | `/api/services/:id` | `services:view` — one service |
-| POST | `/api/services/:id/start` | `services:control` — 202 while loading, 200 when ready; optional `{"model": …}` body picks a model option |
+| POST | `/api/services/:id/start` | `services:control` — 202 while loading, 200 when ready; optional `{"values": {"<field key>": "…"}}` body sets the service's fields |
 | POST | `/api/services/:id/stop` | `services:control` — 202 while stopping, 200 when stopped |
 | GET | `/api/services/:id/log` | `services:logs` — `?bytes=1024..2097152`, default 65536 |
-| GET | `/api/keys` | `services:control` — the stored api keys; what the card prefills its field with and copies |
+| GET | `/api/keys` | `services:control` — the stored secrets, one per service and field; what the card prefills its inputs with and copies |
 | GET | `/api/metrics/latest` | `metrics:view` — newest snapshot |
 | GET | `/api/metrics/history` | `metrics:view` — `?window=1..240`, default 15 |
 | GET | `/api/update/status` | `update:view` — last self-update state plus the running version |

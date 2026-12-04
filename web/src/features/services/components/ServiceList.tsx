@@ -5,15 +5,15 @@ import styles from "./ServiceList.module.scss";
 
 interface ServiceListProps {
   services: ServiceState[];
-  storedKeys: Record<string, string>;
+  storedSecrets: Record<string, Record<string, string>>;
   canControl: boolean;
   canViewLogs: boolean;
   animate?: boolean;
-  onStart: (id: string, model: string | null, apiKey: string | null) => Promise<void>;
+  onStart: (id: string, values: Record<string, string>) => Promise<void>;
   onStop: (id: string) => Promise<void>;
 }
 
-export function ServiceList({ services, storedKeys, canControl, canViewLogs, animate, onStart, onStop }: ServiceListProps) {
+export function ServiceList({ services, storedSecrets, canControl, canViewLogs, animate, onStart, onStop }: ServiceListProps) {
   if (services.length === 0) {
     return (
       <EmptyState>
@@ -28,7 +28,7 @@ export function ServiceList({ services, storedKeys, canControl, canViewLogs, ani
         <ServiceCard
           key={service.id}
           service={service}
-          storedKey={storedKeys[service.id] ?? null}
+          storedSecrets={storedSecrets[service.id] ?? {}}
           canControl={canControl}
           canViewLogs={canViewLogs}
           animate={animate}

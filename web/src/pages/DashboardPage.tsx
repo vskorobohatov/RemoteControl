@@ -25,7 +25,7 @@ export function DashboardPage() {
 
         <ServiceList
           services={rc.services}
-          storedKeys={rc.storedKeys}
+          storedSecrets={rc.storedSecrets}
           canControl={rc.can("services:control")}
           canViewLogs={rc.can("services:logs")}
           animate={!rc.hasLoadedOnce}

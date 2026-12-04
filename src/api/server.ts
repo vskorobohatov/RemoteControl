@@ -22,7 +22,7 @@ import type { EventBus } from "../lib/bus.js";
 import type { MetricsStore } from "../metrics/store.js";
 import type { HostControl } from "../host/power.js";
 import type { ServiceManager } from "../services/manager.js";
-import { UnknownModelChoiceError, UnknownServiceError, ApiKeyNotAllowedError } from "../services/errors.js";
+import { UnknownServiceError, UnknownFieldChoiceError, UnexpectedFieldValueError, InvalidFieldValueError } from "../services/errors.js";
 import { readServiceLog } from "../services/logs.js";
 import type { UpdateService } from "../update/service.js";
 import type { SystemInfo } from "../types.js";
@@ -59,11 +59,12 @@ const applyBodySchema = z.object({
   force: z.boolean().optional(),
 });
 
-/* A start may name a model of the service's selector and the api key for its declared key environment;
-   leaving either out means "whatever this service last used". */
+/* A start names a value for each field the service declares; leaving one out means
+   "whatever this service last used", then the configured default. */
 const startBodySchema = z.object({
-  model: z.string().min(1).max(64).optional(),
-  api_key: z.string().min(1).max(4096).optional(),
+  values: z.record(z.string().min(1).max(32), z.string().max(4096)).default({}).refine((value) => Object.keys(value).length <= 16, {
+    message: "too many field values",
+  }),
 });
 
 const roleSchema = z.enum(["admin", "manager", "guest"]);
@@ -114,12 +115,12 @@ function clientError(error: unknown): ClientError | null {
   if (error instanceof UnknownServiceError) {
     return { status: 404, body: { error: "unknown service" } };
   }
-  if (error instanceof UnknownModelChoiceError) {
-    return { status: 400, body: { error: "unknown model choice" } };
+  if (error instanceof UnknownFieldChoiceError || error instanceof InvalidFieldValueError) {
+    return { status: 400, body: { error: error.message } };
   }
-  if (error instanceof ApiKeyNotAllowedError) {
-    /* The service id is safe to name, the key the caller offered is not. */
-    return { status: 400, body: { error: "service takes no api key" } };
+  if (error instanceof UnexpectedFieldValueError) {
+    /* The field name is safe to name, the value the caller offered is not. */
+    return { status: 400, body: { error: error.message } };
   }
   const statusCode = (error as { statusCode?: number }).statusCode;
   if (statusCode !== undefined && statusCode >= 400 && statusCode < 500) {
@@ -218,7 +219,7 @@ export async function createServer(context: AppContext): Promise<FastifyInstance
     return service;
   });
 
-  app.post<{ Params: { id: string }; Body: { model?: string; api_key?: string } | undefined }>(
+  app.post<{ Params: { id: string }; Body: { values?: Record<string, string> } | undefined }>(
     "/api/services/:id/start",
     { preHandler: requirePermission("services:control") },
     async (request, reply) => {
@@ -226,7 +227,7 @@ export async function createServer(context: AppContext): Promise<FastifyInstance
     if (!parsed.success) {
       return reply.code(400).send({ error: parsed.error.issues[0]?.message ?? "invalid request" });
     }
-    const result = await context.services.start(request.params.id, parsed.data.model, parsed.data.api_key);
+    const result = await context.services.start(request.params.id, parsed.data.values);
     return { message: result.message, service: result.service };
   });
 
@@ -253,9 +254,9 @@ export async function createServer(context: AppContext): Promise<FastifyInstance
     return readServiceLog(service.id, service.logPath, parsed.data.bytes);
   });
 
-  /* The keys a start filled, guarded by services:control exactly like a start is. */
+  /* The secrets a start filled, guarded by services:control exactly like a start is. */
   app.get("/api/keys", { preHandler: requirePermission("services:control") }, async () => ({
-    keys: context.services.storedKeys(),
+    keys: context.services.storedSecrets(),
   }));
 
   app.get("/api/update/status", { preHandler: requirePermission("update:view") }, async () => context.updates.status());

@@ -95,21 +95,16 @@
   }
 }
 
-.modelSelect {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-/* The model name is a copy zone in the same shape as the service link: the name in a
-   box the reader can select, the copy button beside it. */
-.modelZone {
+/* A value that belongs to a start is shown in the same shape as the service link: the text
+   in a box the reader can select, the copy button beside it. */
+.valueZone {
   display: flex;
   align-items: center;
   gap: space(2);
   min-width: 0;
 }
 
-.modelValue {
+.valueText {
   flex: 1 1 auto;
   min-width: 0;
   height: control(md, height);
@@ -133,24 +128,38 @@
   }
 }
 
-.apiKey {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-/* The key is a copy zone like the service link and the model name: the field, the
-   button beside it - the value itself stays in the masked input, never in a box. */
-.keyZone {
+.fieldZone {
   display: flex;
   align-items: flex-end;
   gap: space(2);
   min-width: 0;
 }
 
+.fieldControl {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: space(2);
+  font-size: font-size(md);
+  color: var(--text-dim);
+  cursor: pointer;
+
+  input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--tone-primary);
+    cursor: pointer;
+  }
+}
+
 /* On narrow screens every control shares the 40px touch target so each zone stays on a
    single line. */
 @include respond-to(narrow) {
-  .modelValue,
+  .valueText,
   .linkUrl {
     height: $touch-height;
   }

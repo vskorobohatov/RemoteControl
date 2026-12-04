@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { MetricsSnapshot, Permission, ServiceState, SessionResponse, StoredApiKey } from "@server/types";
+import type { MetricsSnapshot, Permission, ServiceState, SessionResponse, StoredFieldSecret } from "@server/types";
 import { isUnauthorized, messageOf } from "@shared/api/client";
 import { openEventStream } from "@shared/api/events";
 import { clearSessionToken, loadSessionToken, saveSessionToken } from "@shared/api/session";
@@ -22,7 +22,7 @@ export interface RemoteControl {
   can: (permission: Permission) => boolean;
   system: SystemResponse | null;
   services: ServiceState[];
-  storedKeys: Record<string, string>;
+  storedSecrets: Record<string, Record<string, string>>;
   series: MetricsSnapshot[];
   sampleIntervalMs: number | null;
   hasLoadedOnce: boolean;
@@ -33,7 +33,7 @@ export interface RemoteControl {
   signOut: () => Promise<void>;
   refreshSession: () => Promise<void>;
   reconnect: () => void;
-  start: (id: string, model: string | null, apiKey: string | null) => Promise<void>;
+  start: (id: string, values: Record<string, string>) => Promise<void>;
   stop: (id: string) => Promise<void>;
 }
 
@@ -60,10 +60,12 @@ function appendPoint(list: MetricsSnapshot[], next: MetricsSnapshot): MetricsSna
   return grown.length > MAX_POINTS ? grown.slice(grown.length - MAX_POINTS) : grown;
 }
 
-function keyByService(keys: StoredApiKey[]): Record<string, string> {
-  const map: Record<string, string> = {};
-  for (const row of keys) {
-    map[row.serviceId] = row.apiKey;
+function secretsByServiceAndField(rows: StoredFieldSecret[]): Record<string, Record<string, string>> {
+  const map: Record<string, Record<string, string>> = {};
+  for (const row of rows) {
+    const byField = map[row.serviceId] ?? {};
+    byField[row.fieldKey] = row.value;
+    map[row.serviceId] = byField;
   }
   return map;
 }
@@ -80,7 +82,7 @@ export function useRemoteControl(): RemoteControl {
   );
   const [system, setSystem] = useState<SystemResponse | null>(null);
   const [services, setServices] = useState<ServiceState[]>([]);
-  const [storedKeys, setStoredKeys] = useState<Record<string, string>>({});
+  const [storedSecrets, setStoredSecrets] = useState<Record<string, Record<string, string>>>({});
   const [series, setSeries] = useState<MetricsSnapshot[]>([]);
   const [sampleIntervalMs, setSampleIntervalMs] = useState<number | null>(null);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
@@ -95,7 +97,7 @@ export function useRemoteControl(): RemoteControl {
   const clearData = useCallback(() => {
     setSystem(null);
     setServices([]);
-    setStoredKeys({});
+    setStoredSecrets({});
     setSeries([]);
     setSampleIntervalMs(null);
     setHasLoadedOnce(false);
@@ -206,15 +208,15 @@ export function useRemoteControl(): RemoteControl {
     }
   }, []);
 
-  /* Stored keys belong to services:control exactly like a start does, so a role that
-     cannot start a service never fetches the key it could only have typed anyway. */
+  /* Stored secrets belong to services:control exactly like a start does, so a role that
+     cannot start a service never fetches the value it could only have typed anyway. */
   const loadKeys = useCallback(async (): Promise<void> => {
     try {
       const fetched = await fetchKeys();
-      setStoredKeys(keyByService(fetched.keys));
+      setStoredSecrets(secretsByServiceAndField(fetched.keys));
     } catch (caught) {
       if (isUnauthorized(caught)) {
-        setStoredKeys({});
+        setStoredSecrets({});
       }
     }
   }, []);
@@ -396,16 +398,12 @@ export function useRemoteControl(): RemoteControl {
   const runAction = useCallback(
     async (
       id: string,
-      model: string | null,
-      apiKey: string | null,
-      action: (id: string, model: string | null, apiKey: string | null) => Promise<{ service: ServiceState; message: string }>,
+      values: Record<string, string>,
+      action: (id: string, values: Record<string, string>) => Promise<{ service: ServiceState; message: string }>,
     ) => {
       try {
-        const result = await action(id, model, apiKey);
+        const result = await action(id, values);
         setServices((previous) => upsertService(previous, result.service));
-        if (apiKey !== null && result.service.status !== "failed") {
-          setStoredKeys((previous) => ({ ...previous, [id]: apiKey }));
-        }
         if (result.message.length > 0) {
           pushNotice(`${id}: ${result.message}`);
         }
@@ -417,10 +415,10 @@ export function useRemoteControl(): RemoteControl {
   );
 
   const start = useCallback(
-    async (id: string, model: string | null, apiKey: string | null) => runAction(id, model, apiKey, startService),
+    async (id: string, values: Record<string, string>) => runAction(id, values, startService),
     [runAction],
   );
-  const stop = useCallback(async (id: string) => runAction(id, null, null, stopService), [runAction]);
+  const stop = useCallback(async (id: string) => runAction(id, {}, stopService), [runAction]);
 
   return {
     status,
@@ -429,7 +427,7 @@ export function useRemoteControl(): RemoteControl {
     can,
     system,
     services,
-    storedKeys,
+    storedSecrets,
     series,
     sampleIntervalMs,
     hasLoadedOnce,

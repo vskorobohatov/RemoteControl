@@ -45,6 +45,26 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    id: 3,
+    name: "service-field-secrets",
+    sql: `
+      CREATE TABLE service_field_secrets (
+        service_id TEXT  NOT NULL,
+        field_key  TEXT  NOT NULL,
+        env_name   TEXT  NOT NULL,
+        value      TEXT  NOT NULL,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (service_id, field_key)
+      );
+
+      /* The single api key each service used to have becomes the secret of field "api_key". */
+      INSERT INTO service_field_secrets (service_id, field_key, env_name, value, updated_at)
+        SELECT service_id, 'api_key', env_name, api_key, updated_at FROM service_keys;
+
+      DROP TABLE service_keys;
+    `,
+  },
 ];
 
 /** Applies every pending migration, each in its own transaction. Safe to call on every start. */
