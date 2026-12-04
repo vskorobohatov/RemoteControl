@@ -1,9 +1,9 @@
+import { useState } from "react";
 import { USER_ROLES, type PublicUser, type UserRole } from "@server/types";
 import { RoleTag } from "@features/auth/components/RoleTag";
-import { Actions } from "@shared/ui/Actions";
-import { Button } from "@shared/ui/Button";
 import { Card } from "@shared/ui/Card";
 import { Facts } from "@shared/ui/Facts";
+import { Menu, type MenuAction } from "@shared/ui/Menu";
 import { Select } from "@shared/ui/Select";
 import { Tag } from "@shared/ui/Status";
 import { PasswordInput, TextInput } from "@shared/ui/TextInput";
@@ -27,6 +27,31 @@ interface UserCardProps {
 export function UserCard({ user, busy, isSelf, animate, draft, onEdit, onDraft, onClose, onSave, onRemove }: UserCardProps) {
   const editing = draft !== null;
   const role = editing ? draft.role : user.role;
+  /* Deleting an account is not undoable from a browser, so the first press only arms the second one. */
+  const [armed, setArmed] = useState(false);
+
+  const close = () => {
+    setArmed(false);
+    onClose();
+  };
+
+  const actions: MenuAction[] = editing
+    ? [
+        { label: "save", disabled: busy, onSelect: () => void onSave(user.id) },
+        { label: "cancel", disabled: busy, onSelect: close },
+      ]
+    : [
+        { label: "edit", onSelect: () => onEdit(user) },
+        armed
+          ? { label: "confirm delete", tone: "danger", disabled: busy, onSelect: () => void onRemove(user.id) }
+          : {
+              label: "delete",
+              tone: "danger",
+              disabled: busy || isSelf,
+              title: isSelf ? "you cannot delete the account you are signed in with" : undefined,
+              onSelect: () => setArmed(true),
+            },
+      ];
 
   return (
     <Card outline={isSelf ? "external" : undefined} raised={editing} animate={animate}>
@@ -34,6 +59,7 @@ export function UserCard({ user, busy, isSelf, animate, draft, onEdit, onDraft, 
         <span className={styles.login}>{user.login}</span>
         <RoleTag role={role} />
         {isSelf ? <Tag tone="external">you</Tag> : null}
+        <Menu label={"account actions for " + user.login} actions={actions} className={styles.menu} />
       </header>
 
       {editing ? (
@@ -67,29 +93,6 @@ export function UserCard({ user, busy, isSelf, animate, draft, onEdit, onDraft, 
           ]}
         />
       )}
-
-      <Actions>
-        {editing ? (
-          <>
-            <Button variant="success" disabled={busy} onClick={() => void onSave(user.id)}>
-              save
-            </Button>
-            <Button onClick={onClose}>cancel</Button>
-          </>
-        ) : (
-          <>
-            <Button onClick={() => onEdit(user)}>edit</Button>
-            <Button
-              variant="danger"
-              disabled={busy || isSelf}
-              title={isSelf ? "you cannot delete the account you are signed in with" : undefined}
-              onClick={() => void onRemove(user.id)}
-            >
-              delete
-            </Button>
-          </>
-        )}
-      </Actions>
     </Card>
   );
 }

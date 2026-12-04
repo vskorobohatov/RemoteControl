@@ -147,17 +147,16 @@ export function ServiceCard({ service, storedKey, canControl, canViewLogs, anima
             autoComplete="off"
             onChange={(event) => setTypedKey(event.target.value)}
           />
-          {apiKey.length > 0 ? (
-            <Button
-              variant="icon"
-              size="md"
-              active={keyCopy.copied}
-              glyph={keyCopy.copied ? <CheckIcon /> : <CopyIcon />}
-              onClick={() => void keyCopy.copy(apiKey)}
-              aria-label={keyCopy.copied ? "api key copied" : "copy api key"}
-              title={keyCopy.copied ? "api key copied" : "copy api key"}
-            />
-          ) : null}
+          <Button
+            variant="icon"
+            size="md"
+            disabled={apiKey.length === 0}
+            active={keyCopy.copied}
+            glyph={keyCopy.copied ? <CheckIcon /> : <CopyIcon />}
+            onClick={() => void keyCopy.copy(apiKey)}
+            aria-label={keyCopy.copied ? "api key copied" : "copy api key"}
+            title={keyCopy.copied ? "api key copied" : "copy api key"}
+          />
         </div>
       ) : null}
 

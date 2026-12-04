@@ -12,6 +12,11 @@
   letter-spacing: 0.02em;
 }
 
+/* The actions button is the one thing in this row that belongs at the far end. */
+.menu {
+  margin-left: auto;
+}
+
 .edit {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));

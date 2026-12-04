@@ -1,0 +1,75 @@
+@use "../styles" as *;
+
+/* The trigger lives in a card header, so the panel hangs from it; no ancestor of this
+   component clips overflow, which is why it needs no portal. */
+.menu {
+  position: relative;
+  margin-left: auto;
+}
+
+.trigger {
+  flex: none;
+}
+
+.open .trigger {
+  @include tone-text(primary);
+  background: tone-alpha(primary, 0.12);
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + #{space(1)});
+  right: 0;
+  z-index: 30;
+  display: grid;
+  min-width: 156px;
+  padding: space(1);
+  border: 1px solid var(--border-strong);
+  border-radius: radius(md);
+  background: var(--surface-panel-raised);
+  @include slide-in;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  height: control(md, height);
+  padding-inline: space(3);
+  border: 0;
+  border-radius: radius(sm);
+  background: none;
+  color: var(--text-default);
+  text-align: left;
+  @include caps(wide);
+  font-size: control(sm, font-size);
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+
+  &:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.07);
+  }
+
+  &:focus-visible {
+    @include focus-ring(1px);
+  }
+
+  &:disabled {
+    opacity: 0.34;
+    cursor: not-allowed;
+  }
+}
+
+.danger {
+  @include tone-text(danger);
+
+  &:hover:not(:disabled) {
+    background: tone-alpha(danger, 0.13);
+  }
+}
+
+@include respond-to(narrow) {
+  .item {
+    min-height: $touch-height;
+    font-size: font-size(md);
+  }
+}

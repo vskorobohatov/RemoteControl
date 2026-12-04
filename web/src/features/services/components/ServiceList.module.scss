@@ -1,6 +1,27 @@
 @use "../../../shared/styles" as *;
 
+/* Four cards per row on desktop, two on tablet, one on mobile. The grow keeps a short
+   last row from leaving a hole where a card would otherwise be missing. */
 .list {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: space(2);
+}
+
+.list > * {
+  flex: 1 1 calc((100% - 3 * space(2)) / 4);
+  min-width: 280px;
+}
+
+@include respond-to(wide) {
+  .list > * {
+    flex-basis: calc((100% - space(2)) / 2);
+  }
+}
+
+@include respond-to(narrow) {
+  .list > * {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
 }
