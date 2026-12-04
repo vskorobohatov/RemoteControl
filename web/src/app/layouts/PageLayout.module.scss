@@ -46,10 +46,16 @@
 }
 
 .counters {
+  flex: 1 1 auto;
   display: flex;
   align-items: center;
   gap: space(2);
   font-size: font-size(sm);
   letter-spacing: 0.08em;
   color: var(--text-dim);
+}
+
+/* A page action inside the counters sits at the far end of the head. */
+.counters > button {
+  margin-left: auto;
 }
