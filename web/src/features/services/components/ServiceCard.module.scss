@@ -138,3 +138,33 @@
   gap: space(2);
   min-width: 0;
 }
+
+/* On narrow screens the fields take the whole row and the copy buttons wrap below them. */
+@include respond-to(narrow) {
+  .modelSelect,
+  .apiKey {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .modelValue {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .linkUrl {
+    flex: 1 1 100%;
+  }
+
+  /* A lone copy button follows its field onto the next line instead of sitting
+     alone at the far end of a full-width row. */
+  .link,
+  .modelZone,
+  .keyZone {
+    flex-wrap: wrap;
+
+    > :last-child {
+      margin-left: auto;
+    }
+  }
+}

@@ -14,16 +14,17 @@ interface MetricsPanelProps {
   /* "grid" lays the panels side by side for the dedicated Monitor page; "stack" keeps
      them in one narrow column. */
   layout?: "stack" | "grid";
+  animate?: boolean;
 }
 
-export function MetricsPanel({ series, layout = "stack" }: MetricsPanelProps) {
+export function MetricsPanel({ series, layout = "stack", animate }: MetricsPanelProps) {
   const latest = series.at(-1);
   const cpuSeries = series.map((point) => point.cpu.totalPercent);
   const gpuSeries = series.map((point) => point.gpu.busyPercent ?? 0);
 
   if (latest === undefined) {
     return (
-      <Panel>
+      <Panel animate={animate}>
         <PanelHeader title="Telemetry" />
         <EmptyState variant="inline">waiting for the first sample…</EmptyState>
       </Panel>
@@ -34,7 +35,7 @@ export function MetricsPanel({ series, layout = "stack" }: MetricsPanelProps) {
 
   return (
     <div className={classnames(styles.stack, layout === "grid" && styles.stackGrid)}>
-      <Panel>
+      <Panel animate={animate}>
         <PanelHeader title="CPU" meta={formatClock(latest.t)} />
         <Readout value={formatPercent(cpu.totalPercent)} unit="total load" tone="primary" />
         <Sparkline values={cpuSeries} ceiling={100} tone="primary" />
@@ -47,13 +48,13 @@ export function MetricsPanel({ series, layout = "stack" }: MetricsPanelProps) {
         />
       </Panel>
 
-      <Panel>
+      <Panel animate={animate}>
         <PanelHeader title="Memory" meta={`${formatBytes(memory.availableBytes)} free`} />
         <Gauge label="RAM" used={memory.usedBytes} total={memory.totalBytes} format={formatBytes} />
         <Gauge label="Swap" used={memory.swapUsedBytes} total={memory.swapTotalBytes} format={formatBytes} />
       </Panel>
 
-      <Panel>
+      <Panel animate={animate}>
         <PanelHeader title="GPU" meta={gpu.model ?? gpu.source} />
         {gpu.present ? (
           <>

@@ -1,6 +1,4 @@
 import { useState } from "react";
-import type { SystemResponse } from "@features/system/api";
-import { formatUptime } from "@shared/lib/format";
 import { Actions } from "@shared/ui/Actions";
 import { Button } from "@shared/ui/Button";
 import { Message } from "@shared/ui/Message";
@@ -9,22 +7,21 @@ import { useHostControls, type PowerAction } from "../hooks/useHostControls";
 import styles from "./ControlsPanel.module.scss";
 
 interface ControlsPanelProps {
-  system: SystemResponse | null;
+  animate?: boolean;
 }
 
 const LABELS: Record<PowerAction, string> = { restart: "Restart", shutdown: "Shutdown" };
 
-export function ControlsPanel({ system }: ControlsPanelProps) {
+export function ControlsPanel({ animate }: ControlsPanelProps) {
   const host = useHostControls();
   /* Nothing here is undoable from a browser, so the first press only arms the second one. */
   const [confirming, setConfirming] = useState<PowerAction | null>(null);
 
   const status = host.status;
-  const meta = system === null ? undefined : `${system.hostname} · up ${formatUptime(system.uptimeSeconds)}`;
 
   return (
-    <Panel>
-      <PanelHeader title="Controls" meta={meta} />
+    <Panel animate={animate}>
+      <PanelHeader title="Controls" />
 
       <p className={styles.note}>
         These act on the machine this dashboard runs on. Restart reboots it; Shutdown turns it off, and the

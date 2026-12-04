@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import type { MetricsSnapshot, Permission, ServiceState, SessionResponse, StoredApiKey } from "@server/types";
 import { isUnauthorized, messageOf } from "@shared/api/client";
-import { clearDataCache, readCache, writeCache } from "@shared/api/cache";
 import { openEventStream } from "@shared/api/events";
 import { clearSessionToken, loadSessionToken, saveSessionToken } from "@shared/api/session";
 import { bootstrapAccount, fetchAuthStatus, fetchSession, login as loginWithPassword, logout } from "@features/auth/api";
-import { fetchHistory, type HistoryResponse } from "@features/metrics/api";
+import { fetchHistory } from "@features/metrics/api";
 import { fetchKeys, fetchServices, startService, stopService } from "@features/services/api";
 import { fetchSystem, type SystemResponse } from "@features/system/api";
 
@@ -26,6 +25,7 @@ export interface RemoteControl {
   storedKeys: Record<string, string>;
   series: MetricsSnapshot[];
   sampleIntervalMs: number | null;
+  hasLoadedOnce: boolean;
   notices: Notice[];
   error: string | null;
   signIn: (login: string, password: string) => Promise<void>;
@@ -72,21 +72,18 @@ export function useRemoteControl(): RemoteControl {
   /* The token is what requests carry, the session is what the UI is allowed to show.
      They are set and cleared together: a token without a session is a signed-out client. */
   const [token, setToken] = useState<string | null>(() => loadSessionToken());
-  const [session, setSession] = useState<SessionResponse | null>(() =>
-    loadSessionToken() === null ? null : readCache<SessionResponse>("session"),
-  );
+  const [session, setSession] = useState<SessionResponse | null>(null);
   const [needsBootstrap, setNeedsBootstrap] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<ConnectionStatus>(() =>
     loadSessionToken() === null ? "needs-account" : navigator.onLine ? "connecting" : "offline",
   );
-  const [system, setSystem] = useState<SystemResponse | null>(() => readCache<SystemResponse>("system"));
-  const [services, setServices] = useState<ServiceState[]>(() => readCache<ServiceState[]>("services") ?? []);
+  const [system, setSystem] = useState<SystemResponse | null>(null);
+  const [services, setServices] = useState<ServiceState[]>([]);
   const [storedKeys, setStoredKeys] = useState<Record<string, string>>({});
-  const [series, setSeries] = useState<MetricsSnapshot[]>(() => readCache<HistoryResponse>("history")?.points ?? []);
-  const [sampleIntervalMs, setSampleIntervalMs] = useState<number | null>(
-    () => readCache<HistoryResponse>("history")?.sampleIntervalMs ?? null,
-  );
+  const [series, setSeries] = useState<MetricsSnapshot[]>([]);
+  const [sampleIntervalMs, setSampleIntervalMs] = useState<number | null>(null);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [notices, setNotices] = useState<Notice[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -96,12 +93,12 @@ export function useRemoteControl(): RemoteControl {
   );
 
   const clearData = useCallback(() => {
-    clearDataCache();
     setSystem(null);
     setServices([]);
     setStoredKeys({});
     setSeries([]);
     setSampleIntervalMs(null);
+    setHasLoadedOnce(false);
   }, []);
 
   const pushNotice = useCallback((message: string) => {
@@ -119,7 +116,6 @@ export function useRemoteControl(): RemoteControl {
           const existing = await fetchSession();
           if (!disposed) {
             setSession(existing);
-            writeCache("session", existing);
             setNeedsBootstrap(false);
             setError(null);
           }
@@ -164,7 +160,7 @@ export function useRemoteControl(): RemoteControl {
       try {
         const serviceList = await fetchServices();
         setServices(serviceList.services);
-        writeCache("services", serviceList.services);
+        setHasLoadedOnce(true);
         setError(null);
         setStatus("live");
       } catch (caught) {
@@ -186,7 +182,6 @@ export function useRemoteControl(): RemoteControl {
     try {
       const report = await fetchSystem();
       setSystem(report);
-      writeCache("system", report);
     } catch (caught) {
       if (!isUnauthorized(caught)) {
         return;
@@ -202,7 +197,6 @@ export function useRemoteControl(): RemoteControl {
       const history = await fetchHistory();
       setSeries(history.points);
       setSampleIntervalMs(history.sampleIntervalMs);
-      writeCache("history", history);
     } catch (caught) {
       if (!isUnauthorized(caught)) {
         return;
@@ -266,7 +260,6 @@ export function useRemoteControl(): RemoteControl {
         .then((result) => {
           if (!disposed) {
             setServices(result.services);
-            writeCache("services", result.services);
           }
         })
         .catch(() => undefined);
@@ -371,7 +364,6 @@ export function useRemoteControl(): RemoteControl {
     try {
       const current = await fetchSession();
       setSession(current);
-      writeCache("session", current);
     } catch (caught) {
       if (isUnauthorized(caught)) {
         clearSessionToken();
@@ -440,6 +432,7 @@ export function useRemoteControl(): RemoteControl {
     storedKeys,
     series,
     sampleIntervalMs,
+    hasLoadedOnce,
     notices,
     error,
     signIn,

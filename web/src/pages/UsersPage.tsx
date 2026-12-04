@@ -23,7 +23,7 @@ export function UsersPage() {
 
   return (
     <PageGrid single>
-      <UsersPanel users={bound} currentUserId={currentUserId} />
+      <UsersPanel users={bound} currentUserId={currentUserId} animate={!rc.hasLoadedOnce} />
     </PageGrid>
   );
 }

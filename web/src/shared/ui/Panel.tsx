@@ -4,12 +4,13 @@ import styles from "./Panel.module.scss";
 
 interface PanelProps extends HTMLAttributes<HTMLDivElement> {
   variant?: "panel" | "sheet";
+  animate?: boolean;
 }
 
-export function Panel({ variant = "panel", className, children, ...rest }: PanelProps) {
+export function Panel({ variant = "panel", animate, className, children, ...rest }: PanelProps) {
   return (
     <div
-      className={classnames(styles.panel, variant === "sheet" && styles.sheet, className)}
+      className={classnames(styles.panel, variant === "sheet" && styles.sheet, animate && styles.animate, className)}
       {...rest}
     >
       {children}

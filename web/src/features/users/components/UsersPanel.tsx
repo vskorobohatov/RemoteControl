@@ -19,7 +19,7 @@ const ROLE_OPTIONS: readonly (string | SelectOption)[] = [
   ...USER_ROLES,
 ];
 
-export function UsersPanel({ users, currentUserId }: { users: UsersController; currentUserId: number }) {
+export function UsersPanel({ users, currentUserId, animate }: { users: UsersController; currentUserId: number; animate?: boolean }) {
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
   const [creating, setCreating] = useState(false);
@@ -66,7 +66,7 @@ export function UsersPanel({ users, currentUserId }: { users: UsersController; c
   };
 
   return (
-    <Panel>
+    <Panel animate={animate}>
       <PanelHeader
         title="Accounts"
         meta={`${filtersActive ? `${visible.length} of ${users.users.length}` : `${users.users.length}`} accounts`}
@@ -121,6 +121,7 @@ export function UsersPanel({ users, currentUserId }: { users: UsersController; c
               user={user}
               busy={busy}
               isSelf={user.id === currentUserId}
+              animate={animate}
               draft={editing === user.id ? draft : null}
               onEdit={startEdit}
               onDraft={setDraft}

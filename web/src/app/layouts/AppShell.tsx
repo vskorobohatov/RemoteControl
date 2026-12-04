@@ -31,9 +31,7 @@ const NAV: NavItem[] = [
 ];
 
 function statusLabel(rc: ReturnType<typeof useRemoteControlContext>): string {
-  const label = STATUS_LABEL[rc.status] ?? rc.status;
-  const holdsCachedData = rc.services.length > 0 || rc.series.length > 0;
-  return rc.status === "offline" && holdsCachedData ? "offline · cached" : label;
+  return STATUS_LABEL[rc.status] ?? rc.status;
 }
 
 export function AppShell() {

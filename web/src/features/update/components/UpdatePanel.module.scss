@@ -35,23 +35,3 @@
   font-size: font-size(sm);
   color: var(--text-dim);
 }
-
-.releases {
-  display: flex;
-  flex-wrap: wrap;
-  gap: space(1);
-}
-
-.release {
-  padding: space(1) 9px;
-  border: 1px solid var(--border-default);
-  border-radius: radius(sm);
-  font-size: font-size(sm);
-  color: var(--text-faint);
-}
-
-.releaseTarget {
-  color: var(--tone-warn);
-  border-color: tone-alpha(warn, 0.45);
-  background: tone-alpha(warn, 0.08);
-}

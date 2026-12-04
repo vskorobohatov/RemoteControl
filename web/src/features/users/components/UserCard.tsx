@@ -15,6 +15,7 @@ interface UserCardProps {
   user: PublicUser;
   busy: boolean;
   isSelf: boolean;
+  animate?: boolean;
   draft: UserDraft | null;
   onEdit: (user: PublicUser) => void;
   onDraft: (draft: UserDraft) => void;
@@ -23,12 +24,12 @@ interface UserCardProps {
   onRemove: (id: number) => Promise<boolean>;
 }
 
-export function UserCard({ user, busy, isSelf, draft, onEdit, onDraft, onClose, onSave, onRemove }: UserCardProps) {
+export function UserCard({ user, busy, isSelf, animate, draft, onEdit, onDraft, onClose, onSave, onRemove }: UserCardProps) {
   const editing = draft !== null;
   const role = editing ? draft.role : user.role;
 
   return (
-    <Card outline={isSelf ? "external" : undefined} raised={editing}>
+    <Card outline={isSelf ? "external" : undefined} raised={editing} animate={animate}>
       <header className={styles.head}>
         <span className={styles.login}>{user.login}</span>
         <RoleTag role={role} />

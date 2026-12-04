@@ -21,12 +21,12 @@ export function SettingsPage() {
           </>
         }
       >
-        <UpdatePanel update={update} />
+        <UpdatePanel update={update} animate={!rc.hasLoadedOnce} />
       </PageColumn>
 
       <PageColumn variant="side">
-        {rc.can("host:control") ? <ControlsPanel system={rc.system} /> : null}
-        <UpdateActions update={update} canApply={rc.can("update:apply")} />
+        {rc.can("host:control") ? <ControlsPanel animate={!rc.hasLoadedOnce} /> : null}
+        <UpdateActions update={update} canApply={rc.can("update:apply")} animate={!rc.hasLoadedOnce} />
       </PageColumn>
     </PageGrid>
   );

@@ -20,7 +20,7 @@ export function MonitorPage() {
           </>
         }
       >
-        <MetricsPanel series={rc.series} layout="grid" />
+        <MetricsPanel series={rc.series} layout="grid" animate={!rc.hasLoadedOnce} />
       </PageColumn>
     </PageGrid>
   );

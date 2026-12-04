@@ -5,7 +5,7 @@ import { LogViewer } from "@shared/ui/LogViewer";
 import { Message } from "@shared/ui/Message";
 import { Panel, PanelHeader } from "@shared/ui/Panel";
 import { StatusPill } from "@shared/ui/Status";
-import { classnames, type Tone } from "@shared/ui/controls";
+import type { Tone } from "@shared/ui/controls";
 import { useLogFeed } from "@shared/hooks/useLogFeed";
 import { fetchUpdateLog } from "../api";
 import type { UpdateController } from "../hooks/useUpdate";
@@ -38,8 +38,8 @@ const PHASE_TONE: Record<UpdatePhase, Tone | null> = {
   failed: "danger",
 };
 
-/** The readout half of the self-update panel: the running version, the offered release branches and the update log. */
-export function UpdatePanel({ update }: { update: UpdateController }) {
+/** The readout half of the self-update panel: the running version, the offered update and the update log. */
+export function UpdatePanel({ update, animate }: { update: UpdateController; animate?: boolean }) {
   const { status, error } = update;
   const phase: UpdatePhase = status?.phase ?? "unknown";
   const tone = PHASE_TONE[phase];
@@ -47,7 +47,7 @@ export function UpdatePanel({ update }: { update: UpdateController }) {
   const log = useLogFeed({ fetch: () => fetchUpdateLog(LOG_BYTES), id: "update", logPath: LOG_PATH });
 
   return (
-    <Panel>
+    <Panel animate={animate}>
       <PanelHeader title="Self-update" meta={<StatusPill tone={tone ?? undefined}>{PHASE_LABEL[phase]}</StatusPill>} />
 
       <div className={styles.versions}>
@@ -62,19 +62,6 @@ export function UpdatePanel({ update }: { update: UpdateController }) {
           </>
         ) : null}
       </div>
-
-      {status !== null && status.releases.length > 0 ? (
-        <div className={styles.releases}>
-          {status.releases.map((release) => (
-            <span
-              key={release.branch}
-              className={classnames(styles.release, target?.branch === release.branch && styles.releaseTarget)}
-            >
-              v{release.version}
-            </span>
-          ))}
-        </div>
-      ) : null}
 
       {status?.message ? <Message>{status.message}</Message> : null}
       {error !== null ? <Message tone="danger">{error}</Message> : null}

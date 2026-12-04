@@ -28,6 +28,7 @@ export function DashboardPage() {
           storedKeys={rc.storedKeys}
           canControl={rc.can("services:control")}
           canViewLogs={rc.can("services:logs")}
+          animate={!rc.hasLoadedOnce}
           onStart={rc.start}
           onStop={rc.stop}
         />

@@ -6,7 +6,7 @@ import type { UpdateController } from "../hooks/useUpdate";
 import { ForceUpdateModal } from "./ForceUpdateModal";
 import styles from "./UpdateActions.module.scss";
 
-export function UpdateActions({ update, canApply }: { update: UpdateController; canApply: boolean }) {
+export function UpdateActions({ update, canApply, animate }: { update: UpdateController; canApply: boolean; animate?: boolean }) {
   const [forceConfirmOpen, setForceConfirmOpen] = useState(false);
   const { status, busy, checkBusy, check, apply, reset } = update;
   const run = status?.lastRun ?? null;
@@ -16,8 +16,8 @@ export function UpdateActions({ update, canApply }: { update: UpdateController; 
   const closeForce = () => setForceConfirmOpen(false);
 
   return (
-    <Panel>
-      <PanelHeader title="Update actions" meta={busy ? "working…" : "idle"} />
+    <Panel animate={animate}>
+      <PanelHeader title="Update actions" meta={busy ? "working…" : undefined} />
 
       <p className={styles.note}>
         “Update now” checks out the newest release branch, pulls it, rebuilds and restarts the server. This page

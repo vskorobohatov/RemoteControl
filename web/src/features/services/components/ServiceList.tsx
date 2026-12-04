@@ -8,11 +8,12 @@ interface ServiceListProps {
   storedKeys: Record<string, string>;
   canControl: boolean;
   canViewLogs: boolean;
+  animate?: boolean;
   onStart: (id: string, model: string | null, apiKey: string | null) => Promise<void>;
   onStop: (id: string) => Promise<void>;
 }
 
-export function ServiceList({ services, storedKeys, canControl, canViewLogs, onStart, onStop }: ServiceListProps) {
+export function ServiceList({ services, storedKeys, canControl, canViewLogs, animate, onStart, onStop }: ServiceListProps) {
   if (services.length === 0) {
     return (
       <EmptyState>
@@ -30,6 +31,7 @@ export function ServiceList({ services, storedKeys, canControl, canViewLogs, onS
           storedKey={storedKeys[service.id] ?? null}
           canControl={canControl}
           canViewLogs={canViewLogs}
+          animate={animate}
           onStart={onStart}
           onStop={onStop}
         />

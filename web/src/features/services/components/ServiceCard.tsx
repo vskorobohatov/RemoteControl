@@ -23,11 +23,12 @@ interface ServiceCardProps {
   storedKey: string | null;
   canControl: boolean;
   canViewLogs: boolean;
+  animate?: boolean;
   onStart: (id: string, model: string | null, apiKey: string | null) => Promise<void>;
   onStop: (id: string) => Promise<void>;
 }
 
-export function ServiceCard({ service, storedKey, canControl, canViewLogs, onStart, onStop }: ServiceCardProps) {
+export function ServiceCard({ service, storedKey, canControl, canViewLogs, animate, onStart, onStop }: ServiceCardProps) {
   const log = useLogFeed({
     fetch: () => fetchLog(service.id, LOG_BYTES),
     id: service.id,
@@ -62,7 +63,7 @@ export function ServiceCard({ service, storedKey, canControl, canViewLogs, onSta
       : "empty reuses the key of the last start";
 
   return (
-    <Card accent={tone ?? undefined}>
+    <Card accent={tone ?? undefined} animate={animate}>
       <header className={styles.head}>
         <div className={styles.identity}>
           <span
