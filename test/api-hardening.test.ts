@@ -9,7 +9,7 @@ import { bearerOrTokenParam } from "../src/auth/middleware.js";
 import { openDatabase } from "../src/db/connection.js";
 import { runMigrations } from "../src/db/migrations.js";
 import { EventBus } from "../src/lib/bus.js";
-import { UnknownServiceError, UnknownFieldChoiceError, UnexpectedFieldValueError } from "../src/services/errors.js";
+import { InvalidFieldValueError, UnknownServiceError, UnknownFieldChoiceError, UnexpectedFieldValueError } from "../src/services/errors.js";
 import { UserRepository } from "../src/users/repository.js";
 import { SessionStore } from "../src/users/sessions.js";
 import { UserService } from "../src/users/service.js";
@@ -38,6 +38,12 @@ const stubServices = {
       throw new UnexpectedFieldValueError(id, Object.keys(values)[0] ?? "unknown");
     }
     throw new UnknownServiceError(id);
+  },
+  setSecret: (id: string, fieldKey: string, value: string) => {
+    if (id === "plain") {
+      throw new InvalidFieldValueError(id, fieldKey);
+    }
+    return { service: { id, name: id, rememberedFields: value.length === 0 ? [] : [fieldKey] }, message: "secret saved" };
   },
 } as unknown as ServiceManager;
 
@@ -346,6 +352,51 @@ describe("stored api keys", () => {
       const cards = await request(fixture.app, "GET", "/api/services", guest);
       assert.equal(cards.statusCode, 200);
       assert.ok(!cards.body.includes("stored-key"), "the service state carries no key");
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  it("refuses a secret write the caller may not make or cannot name", async () => {
+    const fixture = await testApp();
+    try {
+      const admin = await bootstrapAdmin(fixture.app);
+      const guest = await guestToken(fixture.app, admin.token);
+
+      assert.equal((await request(fixture.app, "PUT", "/api/services/my-service/secret")).statusCode, 401);
+      assert.equal(
+        (await request(fixture.app, "PUT", "/api/services/my-service/secret", guest, { fieldKey: "api_key", value: "x" })).statusCode,
+        403,
+      );
+
+      const noField = await request(fixture.app, "PUT", "/api/services/my-service/secret", admin.token, { value: "x" });
+      assert.equal(noField.statusCode, 400);
+
+      const oddKey = await request(fixture.app, "PUT", "/api/services/my-service/secret", admin.token, {
+        fieldKey: "Api Key",
+        value: "x",
+      });
+      assert.equal(oddKey.statusCode, 400);
+
+      const undeclared = await request(fixture.app, "PUT", "/api/services/plain/secret", admin.token, {
+        fieldKey: "api_key",
+        value: "x",
+      });
+      assert.equal(undeclared.statusCode, 400);
+
+      const saved = await request(fixture.app, "PUT", "/api/services/my-service/secret", admin.token, {
+        fieldKey: "api_key",
+        value: "typed-key",
+      });
+      assert.equal(saved.statusCode, 200);
+      assert.deepEqual(saved.json(), { message: "secret saved", service: { id: "my-service", name: "my-service", rememberedFields: ["api_key"] } });
+
+      const cleared = await request(fixture.app, "PUT", "/api/services/my-service/secret", admin.token, {
+        fieldKey: "api_key",
+        value: "",
+      });
+      assert.equal(cleared.statusCode, 200);
+      assert.deepEqual((cleared.json() as { service: { rememberedFields: string[] } }).service.rememberedFields, []);
     } finally {
       await fixture.cleanup();
     }

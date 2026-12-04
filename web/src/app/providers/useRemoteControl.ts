@@ -5,7 +5,7 @@ import { openEventStream } from "@shared/api/events";
 import { clearSessionToken, loadSessionToken, saveSessionToken } from "@shared/api/session";
 import { bootstrapAccount, fetchAuthStatus, fetchSession, login as loginWithPassword, logout } from "@features/auth/api";
 import { fetchHistory } from "@features/metrics/api";
-import { fetchKeys, fetchServices, startService, stopService } from "@features/services/api";
+import { fetchKeys, fetchServices, putServiceSecret, startService, stopService } from "@features/services/api";
 import { fetchSystem, type SystemResponse } from "@features/system/api";
 
 export type ConnectionStatus = "needs-account" | "connecting" | "live" | "reconnecting" | "offline";
@@ -35,6 +35,7 @@ export interface RemoteControl {
   reconnect: () => void;
   start: (id: string, values: Record<string, string>) => Promise<void>;
   stop: (id: string) => Promise<void>;
+  setSecret: (id: string, fieldKey: string, value: string) => Promise<boolean>;
 }
 
 const MAX_POINTS = 900;
@@ -433,6 +434,26 @@ export function useRemoteControl(): RemoteControl {
   );
   const stop = useCallback(async (id: string) => runAction(id, {}, stopService), [runAction]);
 
+  /* A secret write goes through the same path so the service it updates lands in the list and
+     the operator hears the server's own reason when it is refused. */
+  const setSecret = useCallback(
+    async (id: string, fieldKey: string, value: string): Promise<boolean> => {
+      try {
+        const result = await putServiceSecret(id, fieldKey, value);
+        setServices((previous) => upsertService(previous, result.service));
+        if (result.message.length > 0) {
+          pushNotice(`${id}: ${result.message}`);
+        }
+        await loadKeys();
+        return true;
+      } catch (caught) {
+        pushNotice(`${id}: ${messageOf(caught)}`);
+        return false;
+      }
+    },
+    [pushNotice, loadKeys],
+  );
+
   return {
     status,
     needsBootstrap,
@@ -453,6 +474,7 @@ export function useRemoteControl(): RemoteControl {
     reconnect,
     start,
     stop,
+    setSecret,
   };
 }
 

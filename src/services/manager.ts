@@ -6,7 +6,7 @@ import type { ServiceConfig } from "./types.js";
 import { EventBus } from "../lib/bus.js";
 import { runCommand } from "../lib/run.js";
 import { checkHealth } from "./health.js";
-import { UnknownServiceError } from "./errors.js";
+import { InvalidFieldValueError, UnknownServiceError } from "./errors.js";
 import { resolveFieldInputs, resolveSecretEnv } from "./fields.js";
 import { FieldSecretStore } from "./keystore.js";
 import { serviceAccessLink } from "../lib/publicurl.js";
@@ -271,6 +271,33 @@ export class ServiceManager {
       this.publish(service);
       return { service: { ...service.state }, message: `start failed: ${String(error)}` };
     }
+  }
+
+  /**
+   * Writes (or forgets) one declared secret without starting anything. The running process, if
+   * any, keeps the environment it was spawned with; the new value is what the next start reads.
+   */
+  public setSecret(id: string, fieldKey: string, value: string): { service: ServiceState; message: string } {
+    const service = this.services.get(id);
+    if (!service) {
+      throw new UnknownServiceError(id);
+    }
+    const field = service.config.fields.find((entry) => entry.key === fieldKey);
+    if (field === undefined || field.kind !== "secret" || field.env === null) {
+      throw new InvalidFieldValueError(id, fieldKey);
+    }
+
+    let message: string;
+    if (value.length === 0) {
+      message = this.secrets.forget(id, fieldKey) ? "secret cleared" : "no secret stored";
+    } else {
+      this.secrets.set(id, fieldKey, field.env, value);
+      message = "secret saved";
+    }
+
+    service.state.rememberedFields = this.rememberedKeys(service);
+    this.publish(service);
+    return { service: { ...service.state }, message };
   }
 
   /** The secret fields of one service whose value the database holds. */

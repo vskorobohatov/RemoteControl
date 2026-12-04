@@ -124,6 +124,20 @@ describe("FieldSecretStore", () => {
     }
   });
 
+  it("forgets one field secret and leaves the rest of the service alone", () => {
+    const temp = prepared();
+    try {
+      temp.secrets.set("my-service", "api_key", "MY_SERVICE_API_KEY", "first-key", 1_000);
+      temp.secrets.set("my-service", "webhook_token", "WEBHOOK_TOKEN", "other-secret", 1_000);
+      assert.equal(temp.secrets.forget("my-service", "api_key"), true);
+      assert.equal(temp.secrets.forget("my-service", "api_key"), false);
+      assert.equal(temp.secrets.get("my-service", "api_key"), null);
+      assert.equal(temp.secrets.get("my-service", "webhook_token")?.value, "other-secret");
+    } finally {
+      temp.cleanup();
+    }
+  });
+
   it("clears every secret of a service when asked to", () => {
     const temp = prepared();
     try {

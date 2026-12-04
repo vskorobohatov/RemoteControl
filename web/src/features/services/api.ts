@@ -22,6 +22,12 @@ export function stopService(id: string): Promise<ServiceActionResponse> {
   return request<ServiceActionResponse>(`/api/services/${encodeURIComponent(id)}/stop`, { method: "POST" });
 }
 
+/* Writes (or with an empty value, clears) one declared secret without starting anything.
+   A running service keeps the environment it was spawned with; the next start reads this. */
+export function putServiceSecret(id: string, fieldKey: string, value: string): Promise<ServiceActionResponse> {
+  return request<ServiceActionResponse>(`/api/services/${encodeURIComponent(id)}/secret`, json("PUT", { fieldKey, value }));
+}
+
 export function fetchLog(id: string, bytes: number): Promise<LogPage> {
   return request<LogPage>(`/api/services/${encodeURIComponent(id)}/log?bytes=${bytes}`);
 }

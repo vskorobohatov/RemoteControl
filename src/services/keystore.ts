@@ -16,6 +16,7 @@ export class FieldSecretStore {
         "UPDATE service_field_secrets SET env_name = ?, value = ?, updated_at = ? WHERE service_id = ? AND field_key = ?",
       ),
       remove: db.prepare("DELETE FROM service_field_secrets WHERE service_id = ?"),
+      removeOne: db.prepare("DELETE FROM service_field_secrets WHERE service_id = ? AND field_key = ?"),
       ids: db.prepare("SELECT DISTINCT service_id FROM service_field_secrets"),
       all: db.prepare("SELECT service_id, field_key, env_name, value, updated_at FROM service_field_secrets"),
     };
@@ -53,6 +54,11 @@ export class FieldSecretStore {
 
   public clear(serviceId: string): boolean {
     return this.statements.remove.run(serviceId).changes > 0;
+  }
+
+  /** Forgets the secret of one field, leaving the other fields of the same service alone. */
+  public forget(serviceId: string, fieldKey: string): boolean {
+    return this.statements.removeOne.run(serviceId, fieldKey).changes > 0;
   }
 
   /** Secrets of services that are no longer in the services file - a renamed service's secrets are dead. */

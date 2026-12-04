@@ -97,6 +97,12 @@ const startBodySchema = z.object({
   }),
 });
 
+/* An empty value is a deliberate clearing of the stored secret, so it must not be rejected. */
+const secretBodySchema = z.object({
+  fieldKey: z.string().min(1).max(32).regex(/^[a-z0-9_]+$/, "field key must be lowercase letters, digits or underscores"),
+  value: z.string().max(4096),
+});
+
 const roleSchema = z.enum(["admin", "manager", "guest"]);
 const loginSchema = z
   .string()
@@ -298,6 +304,21 @@ export async function createServer(context: AppContext): Promise<FastifyInstance
     }
     return readServiceLog(service.id, service.logPath, parsed.data.bytes);
   });
+
+  /* One secret of one service, written without a start. A running service keeps the environment it
+     was spawned with; this is the value the next start reads. */
+  app.put<{ Params: { id: string }; Body: { fieldKey?: string; value?: string } }>(
+    "/api/services/:id/secret",
+    { preHandler: requirePermission("services:control") },
+    async (request, reply) => {
+      const parsed = secretBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.code(400).send({ error: parsed.error.issues[0]?.message ?? "invalid request" });
+      }
+      const result = context.services.setSecret(request.params.id, parsed.data.fieldKey, parsed.data.value);
+      return { message: result.message, service: result.service };
+    },
+  );
 
   /* The secrets a start filled, guarded by services:control exactly like a start is. */
   app.get("/api/keys", { preHandler: requirePermission("services:control") }, async () => ({
