@@ -37,8 +37,8 @@
   }
 
   @include respond-to(narrow) {
-    min-height: 40px;
-    min-width: 40px;
+    min-height: $touch-height;
+    min-width: $touch-height;
   }
 }
 

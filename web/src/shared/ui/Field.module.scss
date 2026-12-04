@@ -60,15 +60,6 @@
   font-size: font-size(lg);
 }
 
-.sm,
-.md,
-.lg {
-  @include respond-to(narrow) {
-    font-size: 16px;
-    min-height: 40px;
-  }
-}
-
 .select {
   appearance: none;
   padding-right: 32px;

@@ -6,6 +6,11 @@
   height: control($size, height);
   padding-inline: control($size, padding-x);
   font-size: control($size, font-size);
+
+  @include respond-to(narrow) {
+    min-height: $touch-height;
+    font-size: 16px;
+  }
 }
 
 @mixin tone-text($name, $border-alpha: 0.45) {

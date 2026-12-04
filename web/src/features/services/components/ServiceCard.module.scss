@@ -72,12 +72,15 @@
 
 .linkUrl {
   min-width: 0;
-  padding: 5px 9px;
+  height: control(md, height);
+  padding: 0 9px;
   border: 1px solid var(--border-default);
   border-radius: radius(sm);
   background: tone-alpha(primary, 0.05);
   color: var(--tone-primary);
   font-size: font-size(md);
+  display: inline-flex;
+  align-items: center;
   overflow-wrap: anywhere;
   text-decoration: none;
 
@@ -107,12 +110,15 @@
 
 .modelValue {
   min-width: 150px;
-  padding: 4px 8px;
+  height: control(md, height);
+  padding: 0 8px;
   border: 1px solid var(--border-default);
   border-radius: radius(sm);
   background: tone-alpha(primary, 0.05);
   color: var(--tone-primary);
   font-size: font-size(sm);
+  display: inline-flex;
+  align-items: center;
   overflow-wrap: anywhere;
 
   &:hover {
@@ -139,8 +145,8 @@
   min-width: 0;
 }
 
-/* On narrow screens the fields flex to fill the row beside their copy button, and the
-   40px touch targets keep every zone on a single line. */
+/* On narrow screens the fields flex to fill the row beside their copy button, and every
+   control shares the 40px touch target so each zone stays on a single line. */
 @include respond-to(narrow) {
   .modelSelect,
   .apiKey {
@@ -152,5 +158,6 @@
   .linkUrl {
     min-width: 0;
     flex: 1 1 auto;
+    height: $touch-height;
   }
 }

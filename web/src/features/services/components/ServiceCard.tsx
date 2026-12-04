@@ -97,7 +97,7 @@ export function ServiceCard({ service, storedKey, canControl, canViewLogs, anima
           </a>
           <Button
             variant="icon"
-            size="sm"
+            size="md"
             active={linkCopy.copied}
             glyph={linkCopy.copied ? <CheckIcon /> : <CopyIcon />}
             onClick={() => void linkCopy.copy(linkUrl)}
@@ -114,7 +114,7 @@ export function ServiceCard({ service, storedKey, canControl, canViewLogs, anima
           <code className={styles.modelValue}>{modelName}</code>
           <Button
             variant="icon"
-            size="sm"
+            size="md"
             active={modelCopy.copied}
             glyph={modelCopy.copied ? <CheckIcon /> : <CopyIcon />}
             onClick={() => void modelCopy.copy(modelName)}
@@ -127,7 +127,7 @@ export function ServiceCard({ service, storedKey, canControl, canViewLogs, anima
       {offerSelector ? (
         <Select
           className={styles.modelSelect}
-          size="sm"
+          size="md"
           label="model"
           options={service.modelOptions}
           value={modelChoice}
@@ -139,7 +139,7 @@ export function ServiceCard({ service, storedKey, canControl, canViewLogs, anima
         <div className={styles.keyZone}>
           <PasswordInput
             className={styles.apiKey}
-            size="sm"
+            size="md"
             label={`api key · ${keyEnv ?? ""}`}
             hint={keyHint}
             disabled={keyDisabled}
@@ -150,7 +150,7 @@ export function ServiceCard({ service, storedKey, canControl, canViewLogs, anima
           {apiKey.length > 0 ? (
             <Button
               variant="icon"
-              size="sm"
+              size="md"
               active={keyCopy.copied}
               glyph={keyCopy.copied ? <CheckIcon /> : <CopyIcon />}
               onClick={() => void keyCopy.copy(apiKey)}
