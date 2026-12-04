@@ -196,7 +196,6 @@ export function ServiceDetailsPage() {
   return (
     <PageGrid single>
       <PageColumn
-        title={service.name}
         counters={
           <>
             <Button size="sm" glyph={<ArrowLeftIcon />} onClick={() => navigate("/")}>
@@ -228,6 +227,7 @@ export function ServiceDetailsPage() {
                 )}
                 aria-hidden="true"
               />
+              <h2 className={styles.name}>{service.name}</h2>
               <code className={styles.key}>{service.id}</code>
             </div>
             <div className={styles.state}>

@@ -25,7 +25,7 @@ export function PageColumn({ title, counters, variant = "primary", children }: P
     <Section className={classnames(styles.column, variant === "side" && styles.side)}>
       {title !== undefined || counters !== undefined ? (
         <div className={styles.head}>
-          {title !== undefined ? <h2 className={styles.title}>{title}</h2> : null}
+          {title !== undefined ? <h2 className={styles.title}>{title}</h2> : <span className={styles.spacer} aria-hidden="true" />}
           {counters ? <div className={styles.counters}>{counters}</div> : null}
         </div>
       ) : null}
