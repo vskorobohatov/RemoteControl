@@ -56,19 +56,21 @@ function SecretEditor({
   const copy = useCopyFlash();
   return (
     <div className={styles.secretZone}>
-      <PasswordInput
-        className={styles.fieldControl}
-        size="md"
-        label={`${field.label}${field.env === null ? "" : ` · ${field.env}`}`}
-        hint={stored.length === 0 ? "not set" : "stored on the server"}
-        disabled={!editable}
-        value={value}
-        autoComplete="off"
-        onChange={(event) => onChange(event.target.value)}
-      />
+      <div className={styles.fieldControl}>
+        <PasswordInput
+          size="md"
+          label={`${field.label}${field.env === null ? "" : ` · ${field.env}`}`}
+          hint={stored.length === 0 ? "not set" : "stored on the server"}
+          disabled={!editable}
+          value={value}
+          autoComplete="off"
+          onChange={(event) => onChange(event.target.value)}
+        />
+      </div>
       <Button
         variant="icon"
         size="md"
+        className={styles.secretCopy}
         disabled={stored.length === 0}
         active={copy.copied}
         glyph={copy.copied ? <CheckIcon /> : <CopyIcon />}

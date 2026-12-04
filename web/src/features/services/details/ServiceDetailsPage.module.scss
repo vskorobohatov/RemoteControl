@@ -117,14 +117,19 @@
 
 .secretZone {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: space(2);
-  min-width: 0;
 }
 
 .fieldControl {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+/* The input sits above its label and hint, so centering the zone on the whole field
+   would drop the button below the input's line by exactly that much. */
+.secretCopy {
+  margin-top: 28px;
 }
 
 @include respond-to(narrow) {
@@ -135,5 +140,10 @@
   .secretZone {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .secretCopy {
+    margin-top: 0;
+    align-self: flex-start;
   }
 }

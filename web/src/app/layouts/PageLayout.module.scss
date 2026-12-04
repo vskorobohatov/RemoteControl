@@ -55,7 +55,16 @@
   color: var(--text-dim);
 }
 
-/* A page action inside the counters sits at the far end of the head. */
+/* A page action inside the counters sits at the far end of the head. Without a title,
+   actions start at the left instead: there is no name to keep them clear of. */
 .counters > button {
   margin-left: auto;
+}
+
+.column:not(:has(.title)) .counters {
+  flex: 0 1 auto;
+}
+
+.column:not(:has(.title)) .counters > button:first-child {
+  margin-left: 0;
 }
