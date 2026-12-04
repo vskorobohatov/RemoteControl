@@ -22,12 +22,14 @@ export function DashboardPage() {
             <Counter tone="ok">{running} active</Counter>
             <Counter tone="danger">{failing} attention</Counter>
             <Counter>{rc.services.length} defined</Counter>
-            {rc.can("services:control") ? (
-              <Button size="sm" glyph={<PlusIcon />} onClick={() => navigate("/services/new")}>
-                add service
-              </Button>
-            ) : null}
           </>
+        }
+        actions={
+          rc.can("services:control") ? (
+            <Button size="sm" glyph={<PlusIcon />} onClick={() => navigate("/services/new")}>
+              add service
+            </Button>
+          ) : null
         }
       >
         <NoticeList notices={rc.notices.map((notice) => notice.message)} />

@@ -199,7 +199,7 @@ export function ServiceDetailsPage() {
   return (
     <PageGrid single>
       <PageColumn
-        counters={
+        actions={
           <>
             <Button size="sm" glyph={<ArrowLeftIcon />} onClick={() => navigate("/")}>
               dashboard

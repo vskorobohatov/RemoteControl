@@ -14,19 +14,22 @@ export function PageGrid({ single = false, children }: PageGridProps) {
 interface PageColumnProps {
   title?: string;
   counters?: ReactNode;
+  /** Page actions; they sit at the far end of the head, or at its start when there is no title. */
+  actions?: ReactNode;
   variant?: "primary" | "side";
   children: ReactNode;
 }
 
-export function PageColumn({ title, counters, variant = "primary", children }: PageColumnProps) {
+export function PageColumn({ title, counters, actions, variant = "primary", children }: PageColumnProps) {
   const Section = variant === "side" ? "aside" : "section";
 
   return (
     <Section className={classnames(styles.column, variant === "side" && styles.side)}>
-      {title !== undefined || counters !== undefined ? (
+      {title !== undefined || counters !== undefined || actions !== undefined ? (
         <div className={styles.head}>
-          {title !== undefined ? <h2 className={styles.title}>{title}</h2> : <span className={styles.spacer} aria-hidden="true" />}
-          {counters ? <div className={styles.counters}>{counters}</div> : null}
+          {title !== undefined ? <h2 className={styles.title}>{title}</h2> : null}
+          {counters ? <span className={styles.counters}>{counters}</span> : null}
+          {actions ? <span className={styles.actions}>{actions}</span> : null}
         </div>
       ) : null}
       {children}

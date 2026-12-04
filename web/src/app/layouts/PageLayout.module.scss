@@ -46,7 +46,6 @@
 }
 
 .counters {
-  flex: 1 1 auto;
   display: flex;
   align-items: center;
   gap: space(2);
@@ -55,16 +54,15 @@
   color: var(--text-dim);
 }
 
-/* A page action inside the counters sits at the far end of the head. Without a title,
-   actions start at the left instead: there is no name to keep them clear of. */
-.counters > button {
+/* Page actions sit at the far end of the head. Without a title, they start at its
+   left instead: there is no name to keep them clear of. */
+.actions {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: space(2);
 }
 
-.column:not(:has(.title)) .counters {
-  flex: 0 1 auto;
-}
-
-.column:not(:has(.title)) .counters > button:first-child {
+.column:not(:has(.title)) .actions {
   margin-left: 0;
 }
