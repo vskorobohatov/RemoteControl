@@ -21,6 +21,7 @@ import {
   previewCommand,
   previewEnv,
   validateDraft,
+  type DraftErrors,
   type DraftFieldKind,
   type ServiceDraft,
 } from "./draft";
@@ -44,6 +45,9 @@ export function ServiceBuilderPage({ mode }: ServiceBuilderPageProps) {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [newFieldKind, setNewFieldKind] = useState<DraftFieldKind>("select");
+  /* Field errors stay hidden until the first failed submit; after that they follow every
+     keystroke so the user can watch them disappear while fixing the form. */
+  const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
     if (mode !== "edit") {
@@ -74,10 +78,14 @@ export function ServiceBuilderPage({ mode }: ServiceBuilderPageProps) {
   };
 
   const errors = useMemo(() => validateDraft(draft), [draft]);
-  const canSave = draftIsValid(errors) && !saving;
+  const shown: DraftErrors = submitted ? errors : { fields: {} };
 
   const save = async (): Promise<void> => {
-    if (!canSave) {
+    if (saving) {
+      return;
+    }
+    if (!draftIsValid(errors)) {
+      setSubmitted(true);
       return;
     }
     setSaving(true);
@@ -146,14 +154,14 @@ export function ServiceBuilderPage({ mode }: ServiceBuilderPageProps) {
                 spellCheck={false}
                 autoComplete="off"
                 placeholder="my-service"
-                error={errors.id ?? null}
+                error={shown.id ?? null}
                 hint={mode === "edit" ? "the id names the file on disk and cannot change" : "lowercase letters, digits and dashes"}
                 onChange={(event) => update({ id: event.target.value })}
               />
               <TextInput
                 label="display name"
                 value={draft.name}
-                error={errors.name ?? null}
+                error={shown.name ?? null}
                 onChange={(event) => update({ name: event.target.value })}
               />
             </div>
@@ -168,7 +176,7 @@ export function ServiceBuilderPage({ mode }: ServiceBuilderPageProps) {
               spellCheck={false}
               autoComplete="off"
               placeholder="/opt/my-service/start.sh"
-              error={errors.command ?? null}
+              error={shown.command ?? null}
               onChange={(event) => update({ command: event.target.value })}
             />
             <ArgsEditor
@@ -197,7 +205,7 @@ export function ServiceBuilderPage({ mode }: ServiceBuilderPageProps) {
               <FieldEditor
                 key={index}
                 field={field}
-                error={errors.fields[index] ?? null}
+                error={shown.fields[index] ?? null}
                 onChange={(next) => update({ fields: draft.fields.map((entry, at) => (at === index ? next : entry)) })}
                 onRemove={() => update({ fields: draft.fields.filter((_, at) => at !== index) })}
               />
@@ -264,7 +272,7 @@ export function ServiceBuilderPage({ mode }: ServiceBuilderPageProps) {
           {saveError !== null ? <Message tone="danger">{saveError}</Message> : null}
 
           <Actions className={styles.formActions}>
-            <Button type="submit" variant="success" size="lg" loading={saving} disabled={!canSave}>
+            <Button type="submit" variant="success" size="lg" loading={saving}>
               {mode === "create" ? "create service" : "save changes"}
             </Button>
             <Button size="lg" onClick={leave}>
