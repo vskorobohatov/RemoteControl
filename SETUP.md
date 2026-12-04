@@ -360,7 +360,7 @@ curl -s -H "Authorization: Bearer <token from that response>" localhost:8790/api
 
 All `/api/*` routes except `/api/health` and the three `/api/auth/*` routes that open a session require `Authorization: Bearer <session token>` — the token `POST /api/auth/login` returned — or the break-glass `auth.token`. `EventSource` cannot send headers, so `/api/events` is the only route that also accepts `?token=<token>`; a query token on any other route is ignored. A missing, expired or wrong token returns `401 {"error":"unauthorized"}`; a valid token whose role may not do that route returns `403`.
 
-Every response carries `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and a `Content-Security-Policy` (`src/api/security.ts`, mirrored in `config/nginx.conf.example`).
+Every response carries `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and a `Content-Security-Policy` (`src/api/security.ts`, mirrored in `config/nginx.conf.example`). The CSP has no third-party origins: the two UI families are self-hosted under `web/public/fonts/` (latin subsets of Chakra Petch 400–700 and IBM Plex Mono 400–600, declared in `web/public/fonts/fonts.css`). To refresh them, fetch the css2 URL for those weights with a Chrome user-agent, keep only the `/* latin */` blocks, download the seven woff2 files into `web/public/fonts/` under the names `fonts.css` already references, and rewrite the `src:` to `/fonts/<name>.woff2`.
 
 | Method | Route | Requires |
 | --- | --- | --- |

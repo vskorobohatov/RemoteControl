@@ -201,6 +201,8 @@ describe("security headers", () => {
       for (const directive of [
         "default-src 'self'",
         "script-src 'self'",
+        "style-src 'self' 'unsafe-inline'",
+        "font-src 'self'",
         "connect-src 'self'",
         "object-src 'none'",
         "base-uri 'self'",
@@ -208,6 +210,7 @@ describe("security headers", () => {
       ]) {
         assert.ok(csp.includes(directive), `missing CSP directive: ${directive}`);
       }
+      assert.ok(!csp.includes("fonts.g"), "CSP must not allow third-party font origins");
     } finally {
       await fixture.cleanup();
     }
