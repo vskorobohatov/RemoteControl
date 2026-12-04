@@ -62,7 +62,7 @@ export function ForceUpdateModal({ status, busy, onCancel, onConfirm }: ForceUpd
         A forced update never merges and never deletes: it stashes what is stashed and leaves what stays on its own
         branch. Review it on the host afterwards if anything here is unexpected.
       </p>
-      <Actions>
+      <Actions align="start">
         <Button variant="secondary" onClick={onCancel} disabled={busy}>
           cancel
         </Button>

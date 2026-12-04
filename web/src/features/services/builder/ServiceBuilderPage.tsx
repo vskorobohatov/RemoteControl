@@ -126,7 +126,7 @@ export function ServiceBuilderPage({ mode }: ServiceBuilderPageProps) {
       <PageGrid single>
         <PageColumn title="Cannot edit this service">
           <Message tone="danger">{loadError}</Message>
-          <Actions>
+          <Actions align="start">
             <Button onClick={() => navigate("/")}>back to services</Button>
           </Actions>
         </PageColumn>
@@ -210,7 +210,7 @@ export function ServiceBuilderPage({ mode }: ServiceBuilderPageProps) {
                 onRemove={() => update({ fields: draft.fields.filter((_, at) => at !== index) })}
               />
             ))}
-            <Actions className={styles.addRow}>
+            <Actions align="start" className={styles.addRow}>
               <Select
                 label="add an option of kind"
                 size="md"
@@ -271,7 +271,7 @@ export function ServiceBuilderPage({ mode }: ServiceBuilderPageProps) {
 
           {saveError !== null ? <Message tone="danger">{saveError}</Message> : null}
 
-          <Actions className={styles.formActions}>
+          <Actions align="start" className={styles.formActions}>
             <Button type="submit" variant="success" size="lg" loading={saving}>
               {mode === "create" ? "create service" : "save changes"}
             </Button>

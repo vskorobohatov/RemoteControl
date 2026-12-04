@@ -6,7 +6,12 @@
 
 .row {
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: space(2);
+}
+
+.end {
+  justify-content: flex-start;
 }
 
 .stack {

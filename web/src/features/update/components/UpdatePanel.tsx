@@ -66,7 +66,7 @@ export function UpdatePanel({ update, animate }: { update: UpdateController; ani
       {status?.message ? <Message>{status.message}</Message> : null}
       {error !== null ? <Message tone="danger">{error}</Message> : null}
 
-      <Actions>
+      <Actions align="start">
         <Button variant="secondary" onClick={log.toggle}>
           {log.open ? "hide log" : "view log"}
         </Button>

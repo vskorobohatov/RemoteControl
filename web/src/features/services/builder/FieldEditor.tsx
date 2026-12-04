@@ -158,7 +158,7 @@ function SelectEditor({ field, onChange }: { field: DraftField; onChange: (field
           />
         </div>
       ))}
-      <Actions className={styles.addRow}>
+      <Actions align="start" className={styles.addRow}>
         <Button size="sm" glyph={<PlusIcon />} onClick={() => onChange({ ...field, options: [...options, emptyOption()] })}>
           add choice
         </Button>

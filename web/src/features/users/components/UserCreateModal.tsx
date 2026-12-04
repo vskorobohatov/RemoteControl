@@ -67,7 +67,7 @@ export function UserCreateModal({ busy, error, onCreate, onClose }: UserCreateMo
 
         {error !== null ? <Message tone="danger">{error}</Message> : null}
 
-        <Actions>
+        <Actions align="start">
           <Button type="submit" variant="success" size="lg" block loading={busy} disabled={!valid} className={styles.submit}>
             create account
           </Button>
