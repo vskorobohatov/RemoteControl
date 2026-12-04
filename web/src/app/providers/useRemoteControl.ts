@@ -5,7 +5,7 @@ import { openEventStream } from "@shared/api/events";
 import { clearSessionToken, loadSessionToken, saveSessionToken } from "@shared/api/session";
 import { bootstrapAccount, fetchAuthStatus, fetchSession, login as loginWithPassword, logout } from "@features/auth/api";
 import { fetchHistory } from "@features/metrics/api";
-import { fetchKeys, fetchServices, putServiceSecret, startService, stopService } from "@features/services/api";
+import { fetchKeys, fetchServices, putServiceOptions, putServiceSecret, startService, stopService } from "@features/services/api";
 import { fetchSystem, type SystemResponse } from "@features/system/api";
 
 export type ConnectionStatus = "needs-account" | "connecting" | "live" | "reconnecting" | "offline";
@@ -36,6 +36,7 @@ export interface RemoteControl {
   start: (id: string, values: Record<string, string>) => Promise<void>;
   stop: (id: string) => Promise<void>;
   setSecret: (id: string, fieldKey: string, value: string) => Promise<boolean>;
+  setOptions: (id: string, values: Record<string, string>) => Promise<boolean>;
 }
 
 const MAX_POINTS = 900;
@@ -454,6 +455,20 @@ export function useRemoteControl(): RemoteControl {
     [pushNotice, loadKeys],
   );
 
+  const setOptions = useCallback(async (id: string, values: Record<string, string>): Promise<boolean> => {
+    try {
+      const result = await putServiceOptions(id, values);
+      setServices((previous) => upsertService(previous, result.service));
+      if (result.message.length > 0) {
+        pushNotice(`${id}: ${result.message}`);
+      }
+      return true;
+    } catch (caught) {
+      pushNotice(`${id}: ${messageOf(caught)}`);
+      return false;
+    }
+  }, [pushNotice]);
+
   return {
     status,
     needsBootstrap,
@@ -475,6 +490,7 @@ export function useRemoteControl(): RemoteControl {
     start,
     stop,
     setSecret,
+    setOptions,
   };
 }
 

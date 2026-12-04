@@ -5,7 +5,12 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { openDatabase, type Db } from "../src/db/connection.js";
 import { runMigrations } from "../src/db/migrations.js";
+import { EventBus } from "../src/lib/bus.js";
 import { FieldSecretStore } from "../src/services/keystore.js";
+import { ServiceManager } from "../src/services/manager.js";
+import { UnexpectedFieldValueError } from "../src/services/errors.js";
+import type { AppConfig } from "../src/config.js";
+import type { ServiceConfig } from "../src/services/types.js";
 
 interface TempDatabase {
   db: Db;
@@ -197,6 +202,83 @@ describe("FieldSecretStore", () => {
         value: "legacy-key",
         updatedAt: 1_000,
       });
+    } finally {
+      temp.cleanup();
+    }
+  });
+});
+
+const managerConfig = (root: string, databasePath: string, services: ServiceConfig[]): AppConfig => ({
+  rootDir: root,
+  logDir: path.join(root, "logs"),
+  server: { host: "127.0.0.1", port: 8790, publicUrl: null },
+  auth: { apiToken: "", sessionTtlMs: 168 * 3_600_000 },
+  storage: { dataDir: path.join(root, "data"), databasePath },
+  metrics: {} as AppConfig["metrics"],
+  update: {} as AppConfig["update"],
+  services,
+  servicesFile: path.join(root, "config", "services.yaml"),
+  ownedServiceIds: [],
+});
+
+const selectField = {
+  key: "model",
+  kind: "select" as const,
+  label: "Model",
+  default: "qwen-iq3",
+  options: [
+    { value: "qwen-iq3", label: "Qwen IQ3", args: ["--quant", "IQ3"] },
+    { value: "coder-iq1", label: "Coder IQ1", args: ["--quant", "IQ1_M"] },
+  ],
+  env: null,
+  args: [],
+  trueArgs: [],
+};
+
+const secretField = {
+  key: "api_key",
+  kind: "secret" as const,
+  label: "API key",
+  default: null,
+  options: [],
+  env: "MY_SERVICE_API_KEY",
+  args: [],
+  trueArgs: [],
+};
+
+const serviceConfig: ServiceConfig = {
+  id: "my-service",
+  name: "My Service",
+  description: "",
+  unit: "rc-my-service.scope",
+  start: { command: "/bin/true", args: [], env: {} },
+  stop: { signal: "SIGTERM", graceSeconds: 10 },
+  fields: [selectField, secretField],
+};
+
+describe("ServiceManager.setOptions", () => {
+  it("keeps the chosen values of the declared fields without starting anything", () => {
+    const temp = prepared();
+    try {
+      const services = new ServiceManager(managerConfig(path.dirname(temp.file), temp.file, [serviceConfig]), new EventBus(), temp.secrets);
+      const result = services.setOptions("my-service", { model: "coder-iq1" });
+      assert.equal(result.message, "options saved");
+      assert.deepEqual(result.service.values, { model: "coder-iq1" });
+      assert.deepEqual(services.get("my-service")?.values, { model: "coder-iq1" });
+      /* Nothing spawned: the status never moved and no secret was written. */
+      assert.equal(services.get("my-service")?.status, "stopped");
+      assert.equal(temp.secrets.get("my-service", "api_key"), null);
+    } finally {
+      temp.cleanup();
+    }
+  });
+
+  it("refuses a value for a field the service does not declare", () => {
+    const temp = prepared();
+    try {
+      const services = new ServiceManager(managerConfig(path.dirname(temp.file), temp.file, [serviceConfig]), new EventBus(), temp.secrets);
+      assert.throws(() => services.setOptions("my-service", { nope: "x" }), UnexpectedFieldValueError);
+      assert.deepEqual(services.get("my-service")?.values, {});
     } finally {
       temp.cleanup();
     }

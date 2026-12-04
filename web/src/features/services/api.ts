@@ -22,6 +22,11 @@ export function stopService(id: string): Promise<ServiceActionResponse> {
   return request<ServiceActionResponse>(`/api/services/${encodeURIComponent(id)}/stop`, { method: "POST" });
 }
 
+/* Keeps the chosen values of the non-secret fields for the next start, without starting. */
+export function putServiceOptions(id: string, values: Record<string, string>): Promise<ServiceActionResponse> {
+  return request<ServiceActionResponse>(`/api/services/${encodeURIComponent(id)}/options`, json("POST", { values }));
+}
+
 /* Writes (or with an empty value, clears) one declared secret without starting anything.
    A running service keeps the environment it was spawned with; the next start reads this. */
 export function putServiceSecret(id: string, fieldKey: string, value: string): Promise<ServiceActionResponse> {

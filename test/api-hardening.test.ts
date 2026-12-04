@@ -45,6 +45,12 @@ const stubServices = {
     }
     return { service: { id, name: id, rememberedFields: value.length === 0 ? [] : [fieldKey] }, message: "secret saved" };
   },
+  setOptions: (id: string, values: Record<string, string>) => {
+    if (id === "plain") {
+      throw new UnexpectedFieldValueError(id, Object.keys(values)[0] ?? "unknown");
+    }
+    return { service: { id, name: id, values }, message: "options saved" };
+  },
 } as unknown as ServiceManager;
 
 const stubStore = {
@@ -397,6 +403,33 @@ describe("stored api keys", () => {
       });
       assert.equal(cleared.statusCode, 200);
       assert.deepEqual((cleared.json() as { service: { rememberedFields: string[] } }).service.rememberedFields, []);
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  it("keeps changed start options without starting", async () => {
+    const fixture = await testApp();
+    try {
+      const admin = await bootstrapAdmin(fixture.app);
+      const guest = await guestToken(fixture.app, admin.token);
+
+      assert.equal((await request(fixture.app, "POST", "/api/services/my-service/options")).statusCode, 401);
+      assert.equal(
+        (await request(fixture.app, "POST", "/api/services/my-service/options", guest, { values: { model: "x" } })).statusCode,
+        403,
+      );
+
+      const rejected = await request(fixture.app, "POST", "/api/services/plain/options", admin.token, {
+        values: { nope: "x" },
+      });
+      assert.equal(rejected.statusCode, 400);
+
+      const saved = await request(fixture.app, "POST", "/api/services/my-service/options", admin.token, {
+        values: { model: "coder-iq1" },
+      });
+      assert.equal(saved.statusCode, 200);
+      assert.deepEqual((saved.json() as { service: { values: Record<string, string> } }).service.values, { model: "coder-iq1" });
     } finally {
       await fixture.cleanup();
     }

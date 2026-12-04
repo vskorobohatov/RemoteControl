@@ -39,34 +39,21 @@ function LinkCopy({ url }: { url: string }) {
   );
 }
 
-/** One secret field, editable here and nowhere else. Saving writes the database directly. */
+/** One secret field, editable here and nowhere else. The card's save button writes it. */
 function SecretEditor({
   field,
+  value,
   stored,
-  canControl,
-  onSave,
+  editable,
+  onChange,
 }: {
   field: FieldSpec;
+  value: string;
   stored: string;
-  canControl: boolean;
-  onSave: (value: string) => Promise<boolean>;
+  editable: boolean;
+  onChange: (value: string) => void;
 }) {
-  const [value, setValue] = useState(stored);
-  const [dirty, setDirty] = useState(false);
   const copy = useCopyFlash();
-
-  /* The server's remembered value lands after the first render and replaces an input nobody
-     has touched yet. */
-  useEffect(() => {
-    if (!dirty) {
-      setValue(stored);
-    }
-  }, [stored, dirty]);
-
-  const save = (next: string): void => {
-    void onSave(next).then((ok) => setDirty(ok ? false : true));
-  };
-
   return (
     <div className={styles.secretZone}>
       <PasswordInput
@@ -74,42 +61,21 @@ function SecretEditor({
         size="md"
         label={`${field.label}${field.env === null ? "" : ` · ${field.env}`}`}
         hint={stored.length === 0 ? "not set" : "stored on the server"}
-        disabled={!canControl}
+        disabled={!editable}
         value={value}
         autoComplete="off"
-        onChange={(event) => {
-          setValue(event.target.value);
-          setDirty(true);
-        }}
+        onChange={(event) => onChange(event.target.value)}
       />
-      <div className={styles.secretActions}>
-        <Button
-          variant="icon"
-          size="md"
-          disabled={stored.length === 0}
-          active={copy.copied}
-          glyph={copy.copied ? <CheckIcon /> : <CopyIcon />}
-          onClick={() => void copy.copy(stored)}
-          aria-label={copy.copied ? "secret copied" : `copy ${field.label}`}
-          title={copy.copied ? "secret copied" : `copy ${field.label}`}
-        />
-        {canControl ? (
-          <>
-            <Button size="sm" disabled={!dirty} onClick={() => save(value)} title="save without starting">
-              save
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={stored.length === 0 && !dirty}
-              onClick={() => save("")}
-              title="forget the stored key"
-            >
-              clear
-            </Button>
-          </>
-        ) : null}
-      </div>
+      <Button
+        variant="icon"
+        size="md"
+        disabled={stored.length === 0}
+        active={copy.copied}
+        glyph={copy.copied ? <CheckIcon /> : <CopyIcon />}
+        onClick={() => void copy.copy(stored)}
+        aria-label={copy.copied ? "secret copied" : `copy ${field.label}`}
+        title={copy.copied ? "secret copied" : `copy ${field.label}`}
+      />
     </div>
   );
 }
@@ -128,6 +94,7 @@ export function ServiceDetailsPage() {
   });
 
   const [draft, setDraft] = useState<Record<string, string>>({});
+  const [secretDraft, setSecretDraft] = useState<Record<string, string>>({});
   useEffect(() => {
     if (service === null) {
       return;
@@ -141,7 +108,16 @@ export function ServiceDetailsPage() {
       }
       return next;
     });
-  }, [service]);
+    setSecretDraft((previous) => {
+      const next = { ...previous };
+      for (const field of service.fields) {
+        if (field.kind === "secret" && next[field.key] === undefined) {
+          next[field.key] = (rc.storedSecrets[service.id] ?? {})[field.key] ?? "";
+        }
+      }
+      return next;
+    });
+  }, [service, rc.storedSecrets]);
 
   if (service === null) {
     return (
@@ -173,6 +149,35 @@ export function ServiceDetailsPage() {
       }
     }
     return values;
+  };
+
+  /* Editable only while fully stopped, exactly like the definition's edit button. */
+  const fieldsEditable = canControl && service.status === "stopped";
+
+  const storedSecretsOfService = rc.storedSecrets[service.id] ?? {};
+  const dirty = service.fields.some((field) => {
+    if (field.kind === "secret") {
+      return (secretDraft[field.key] ?? "") !== (storedSecretsOfService[field.key] ?? "");
+    }
+    const held = service.values[field.key] ?? field.default ?? initialFieldValue(field);
+    return (draft[field.key] ?? "") !== held;
+  });
+
+  const saveOptions = async (): Promise<void> => {
+    for (const field of service.fields) {
+      if (field.kind === "secret") {
+        const value = secretDraft[field.key] ?? "";
+        if (value !== (storedSecretsOfService[field.key] ?? "")) {
+          await rc.setSecret(service.id, field.key, value);
+        }
+      }
+    }
+    const nonSecret = Object.fromEntries(
+      Object.entries(startValues()).filter(([key]) => service.fields.some((f) => f.key === key && f.kind !== "secret")),
+    );
+    if (Object.keys(nonSecret).length > 0) {
+      await rc.setOptions(service.id, nonSecret);
+    }
   };
 
   const health = service.health;
@@ -261,9 +266,10 @@ export function ServiceDetailsPage() {
                 <SecretEditor
                   key={field.key}
                   field={field}
-                  stored={(rc.storedSecrets[service.id] ?? {})[field.key] ?? ""}
-                  canControl={canControl}
-                  onSave={(value) => rc.setSecret(service.id, field.key, value)}
+                  value={secretDraft[field.key] ?? ""}
+                  stored={storedSecretsOfService[field.key] ?? ""}
+                  editable={fieldsEditable}
+                  onChange={(next) => setSecretDraft((previous) => ({ ...previous, [field.key]: next }))}
                 />
               );
             }
@@ -272,15 +278,26 @@ export function ServiceDetailsPage() {
                 key={field.key}
                 field={field}
                 value={draft[field.key] ?? initialFieldValue(field)}
-                disabled={!canControl || transitional}
+                disabled={!fieldsEditable}
                 onChange={(next) => setDraft((previous) => ({ ...previous, [field.key]: next }))}
               />
             );
           })}
           <p className={styles.hint}>
-            Start options take effect on the next start. The api key is saved to the server immediately; a running
-            service keeps the key it was started with.
+            {running
+              ? "Stop the service to change its start options. The saved values are what the next start uses."
+              : "Saved without starting; these are the values the next start uses."}
           </p>
+          <Actions direction="row" align="end">
+            <Button
+              size="sm"
+              disabled={!fieldsEditable || !dirty}
+              onClick={() => void saveOptions()}
+              title={running ? "stop the service before changing its start options" : "save the changed options"}
+            >
+              save
+            </Button>
+          </Actions>
         </Card>
 
         <Card>

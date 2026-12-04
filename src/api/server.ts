@@ -305,6 +305,20 @@ export async function createServer(context: AppContext): Promise<FastifyInstance
     return readServiceLog(service.id, service.logPath, parsed.data.bytes);
   });
 
+  /* The chosen values of the non-secret fields, kept for the next start without starting. */
+  app.post<{ Params: { id: string }; Body: { values?: Record<string, string> } | undefined }>(
+    "/api/services/:id/options",
+    { preHandler: requirePermission("services:control") },
+    async (request, reply) => {
+      const parsed = startBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return reply.code(400).send({ error: parsed.error.issues[0]?.message ?? "invalid request" });
+      }
+      const result = context.services.setOptions(request.params.id, parsed.data.values);
+      return { message: result.message, service: result.service };
+    },
+  );
+
   /* One secret of one service, written without a start. A running service keeps the environment it
      was spawned with; this is the value the next start reads. */
   app.put<{ Params: { id: string }; Body: { fieldKey?: string; value?: string } }>(

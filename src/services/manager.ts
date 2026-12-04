@@ -273,6 +273,21 @@ export class ServiceManager {
     }
   }
 
+  /** Stores the chosen values of the non-secret fields for the next start, without starting. */
+  public setOptions(id: string, requested: Record<string, string>): { service: ServiceState; message: string } {
+    const service = this.services.get(id);
+    if (!service) {
+      throw new UnknownServiceError(id);
+    }
+    /* resolveFieldInputs refuses unknown keys and out-of-range values exactly like a start does,
+       but nothing spawns here - only its resolved values are kept. */
+    const resolved = resolveFieldInputs(id, service.config.start, service.config.fields, requested, {});
+    this.lastValues.set(id, resolved.values);
+    service.state.values = resolved.values;
+    this.publish(service);
+    return { service: { ...service.state }, message: "options saved" };
+  }
+
   /**
    * Writes (or forgets) one declared secret without starting anything. The running process, if
    * any, keeps the environment it was spawned with; the new value is what the next start reads.
