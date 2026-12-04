@@ -91,6 +91,7 @@ export function ServiceDetailsPage() {
     fetch: () => fetchLog(serviceId, LOG_BYTES),
     id: serviceId,
     logPath: service?.logPath ?? "",
+    autoOpen: true,
   });
 
   const [draft, setDraft] = useState<Record<string, string>>({});

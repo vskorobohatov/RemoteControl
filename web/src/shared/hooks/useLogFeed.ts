@@ -6,6 +6,8 @@ interface LogFeedOptions {
   fetch: () => Promise<LogPage>;
   id: string;
   logPath: string;
+  /** For viewers that are on screen from the start and have no toggle: feed immediately. */
+  autoOpen?: boolean;
 }
 
 export interface LogFeed {
@@ -23,9 +25,9 @@ interface LoadOptions {
    nothing at all while it is hidden. */
 const REFRESH_INTERVAL_MS = 2_000;
 
-export function useLogFeed({ fetch, id, logPath }: LogFeedOptions): LogFeed {
+export function useLogFeed({ fetch, id, logPath, autoOpen = false }: LogFeedOptions): LogFeed {
   const [log, setLog] = useState<LogPage | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(autoOpen);
 
   const fetchRef = useRef(fetch);
   fetchRef.current = fetch;
