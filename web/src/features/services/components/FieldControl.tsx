@@ -2,7 +2,7 @@ import type { JSX } from "react";
 import type { FieldSpec } from "@server/types";
 import { Select } from "@shared/ui/Select";
 import { PasswordInput, TextInput } from "@shared/ui/TextInput";
-import styles from "./ServiceCard.module.scss";
+import styles from "./FieldControl.module.scss";
 
 export interface FieldControlProps {
   field: FieldSpec;

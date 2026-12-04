@@ -36,11 +36,12 @@ export function DashboardPage() {
           services={rc.services}
           storedSecrets={rc.storedSecrets}
           canControl={rc.can("services:control")}
-          canViewLogs={rc.can("services:logs")}
           animate={!rc.hasLoadedOnce}
-          onStart={rc.start}
-          onStop={rc.stop}
-          onEdit={rc.can("services:control") ? (id) => navigate(`/services/${encodeURIComponent(id)}/edit`) : undefined}
+          onToggle={(id) => {
+            const service = rc.services.find((entry) => entry.id === id);
+            return service !== undefined && service.status !== "stopped" ? rc.stop(id) : rc.start(id, {});
+          }}
+          onDetails={(id) => navigate(`/services/${encodeURIComponent(id)}`)}
         />
       </PageColumn>
     </PageGrid>

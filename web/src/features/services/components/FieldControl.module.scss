@@ -1,0 +1,22 @@
+@use "../../../shared/styles" as *;
+
+.fieldControl {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: space(2);
+  font-size: font-size(md);
+  color: var(--text-dim);
+  cursor: pointer;
+
+  input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--tone-primary);
+    cursor: pointer;
+  }
+}

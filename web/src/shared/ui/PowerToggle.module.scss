@@ -1,0 +1,61 @@
+@use "../styles" as *;
+
+.toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  width: 42px;
+  height: control(sm, height);
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: radius(pill);
+  background: var(--surface-sunken);
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease;
+
+  &:focus-visible {
+    @include focus-ring(1px);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+}
+
+.knob {
+  width: 14px;
+  height: 14px;
+  margin-inline: 3px;
+  border-radius: 50%;
+  background: var(--text-faint);
+  transition: transform 0.16s ease;
+}
+
+.on {
+  border-color: tone-alpha(ok, 0.55);
+  background: tone-alpha(ok, 0.2);
+
+  .knob {
+    background: tone(ok);
+    transform: translateX(18px);
+  }
+}
+
+@include respond-to(narrow) {
+  .toggle {
+    height: $touch-height;
+    width: 62px;
+
+    .knob {
+      width: 20px;
+      height: 20px;
+    }
+  }
+
+  .on .knob {
+    transform: translateX(18px);
+  }
+}

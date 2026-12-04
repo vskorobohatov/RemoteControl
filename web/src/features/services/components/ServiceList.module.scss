@@ -1,27 +1,21 @@
 @use "../../../shared/styles" as *;
 
-/* Four cards per row on desktop, two on tablet, one on mobile. The grow keeps a short
-   last row from leaving a hole where a card would otherwise be missing. */
+/* Three cards per row on desktop, two on tablet, one on mobile. minmax(0, 1fr) keeps a long
+   value inside its column instead of widening the track. */
 .list {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   gap: space(2);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.list > * {
-  flex: 1 1 calc((100% - 3 * space(2)) / 4);
-  min-width: 280px;
-}
-
-@include respond-to(wide) {
-  .list > * {
-    flex-basis: calc((100% - space(2)) / 2);
+@include respond-to(tablet) {
+  .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @include respond-to(narrow) {
-  .list > * {
-    flex: 1 1 100%;
-    min-width: 0;
+  .list {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

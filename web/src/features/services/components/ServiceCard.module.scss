@@ -52,9 +52,12 @@
   color: var(--text-dim);
 }
 
-/* The status pill is the one thing in this row that belongs at the far end. */
-.pill {
+/* The status pill and its switch are the one thing in this row that belongs at the far end. */
+.state {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: space(2);
 }
 
 .description {
@@ -128,32 +131,10 @@
   }
 }
 
-.fieldZone {
-  display: flex;
-  align-items: flex-end;
-  gap: space(2);
-  min-width: 0;
-}
-
-.fieldControl {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.toggle {
-  display: flex;
-  align-items: center;
-  gap: space(2);
-  font-size: font-size(md);
-  color: var(--text-dim);
-  cursor: pointer;
-
-  input {
-    width: 16px;
-    height: 16px;
-    accent-color: var(--tone-primary);
-    cursor: pointer;
-  }
+/* A secret is never readable here: the box says so with dots, its copy button beside it. */
+.masked {
+  color: var(--text-faint);
+  letter-spacing: 0.1em;
 }
 
 /* On narrow screens every control shares the 40px touch target so each zone stays on a

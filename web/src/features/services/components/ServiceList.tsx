@@ -7,14 +7,12 @@ interface ServiceListProps {
   services: ServiceState[];
   storedSecrets: Record<string, Record<string, string>>;
   canControl: boolean;
-  canViewLogs: boolean;
   animate?: boolean;
-  onStart: (id: string, values: Record<string, string>) => Promise<void>;
-  onStop: (id: string) => Promise<void>;
-  onEdit?: (id: string) => void;
+  onToggle: (id: string) => Promise<void>;
+  onDetails: (id: string) => void;
 }
 
-export function ServiceList({ services, storedSecrets, canControl, canViewLogs, animate, onStart, onStop, onEdit }: ServiceListProps) {
+export function ServiceList({ services, storedSecrets, canControl, animate, onToggle, onDetails }: ServiceListProps) {
   if (services.length === 0) {
     return (
       <EmptyState>
@@ -32,11 +30,9 @@ export function ServiceList({ services, storedSecrets, canControl, canViewLogs, 
           service={service}
           storedSecrets={storedSecrets[service.id] ?? {}}
           canControl={canControl}
-          canViewLogs={canViewLogs}
           animate={animate}
-          onStart={onStart}
-          onStop={onStop}
-          onEdit={onEdit}
+          onToggle={onToggle}
+          onDetails={onDetails}
         />
       ))}
     </div>
