@@ -9,7 +9,6 @@
 
   @include respond-to(narrow) {
     min-height: $touch-height;
-    font-size: 16px;
   }
 }
 
