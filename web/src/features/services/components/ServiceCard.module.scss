@@ -138,16 +138,10 @@
 }
 
 /* On narrow screens every control shares the 40px touch target so each zone stays on a
-   single line, and the status row takes a line of its own instead of squeezing against
-   a long name. */
+   single line. */
 @include respond-to(narrow) {
   .valueText,
   .linkUrl {
     height: $touch-height;
-  }
-
-  .state {
-    flex-basis: 100%;
-    justify-content: flex-end;
   }
 }
