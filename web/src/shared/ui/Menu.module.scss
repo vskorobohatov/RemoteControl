@@ -66,10 +66,3 @@
     background: tone-alpha(danger, 0.13);
   }
 }
-
-@include respond-to(narrow) {
-  .item {
-    min-height: $touch-height;
-    font-size: font-size(md);
-  }
-}

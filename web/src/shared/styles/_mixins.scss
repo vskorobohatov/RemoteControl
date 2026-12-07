@@ -6,9 +6,17 @@
   height: control($size, height);
   padding-inline: control($size, padding-x);
   font-size: control($size, font-size);
+}
 
+/* Small controls keep their desktop look on touch screens but get an invisible hit area
+   so the thumb still has something to land on. */
+@mixin touch-hit-area($inset: -8px) {
   @include respond-to(narrow) {
-    min-height: $touch-height;
+    &::before {
+      content: "";
+      position: absolute;
+      inset: $inset;
+    }
   }
 }
 

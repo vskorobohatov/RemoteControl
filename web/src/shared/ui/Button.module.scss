@@ -35,11 +35,6 @@
     opacity: 0.34;
     cursor: not-allowed;
   }
-
-  @include respond-to(narrow) {
-    min-height: $touch-height;
-    min-width: $touch-height;
-  }
 }
 
 .sm {

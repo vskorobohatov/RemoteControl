@@ -317,7 +317,7 @@
 
   .mobileMenu .account {
     width: auto;
-    height: $touch-height;
+    height: control(lg, height);
   }
 
   /* Prose label, so it keeps its written case unlike the caps buttons. Full border:

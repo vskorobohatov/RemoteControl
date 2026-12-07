@@ -136,12 +136,3 @@
   color: var(--text-faint);
   letter-spacing: 0.1em;
 }
-
-/* On narrow screens every control shares the 40px touch target so each zone stays on a
-   single line. */
-@include respond-to(narrow) {
-  .valueText,
-  .linkUrl {
-    height: $touch-height;
-  }
-}

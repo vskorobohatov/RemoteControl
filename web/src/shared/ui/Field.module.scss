@@ -60,16 +60,6 @@
   font-size: font-size(lg);
 }
 
-/* Inputs keep 16px on touch screens so the browser does not zoom the page on focus;
-   buttons stay at their caps size. */
-@include respond-to(narrow) {
-  .sm,
-  .md,
-  .lg {
-    font-size: 16px;
-  }
-}
-
 .select {
   appearance: none;
   padding-right: 32px;

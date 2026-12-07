@@ -31,11 +31,3 @@
     @include focus-ring;
   }
 }
-
-@include respond-to(narrow) {
-  .windowSelect {
-    min-height: $touch-height;
-    /* Inputs keep 16px on touch screens so the browser does not zoom on focus. */
-    font-size: 16px;
-  }
-}

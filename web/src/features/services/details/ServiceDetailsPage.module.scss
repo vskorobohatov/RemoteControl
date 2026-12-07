@@ -134,10 +134,6 @@
 }
 
 @include respond-to(narrow) {
-  .linkUrl {
-    height: $touch-height;
-  }
-
   .secretZone {
     align-items: stretch;
     flex-direction: column;
