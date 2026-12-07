@@ -5,6 +5,7 @@ import { ServiceList } from "@features/services/components/ServiceList";
 import { Button } from "@shared/ui/Button";
 import { Counter } from "@shared/ui/Status";
 import { PlusIcon } from "@shared/ui/icons";
+import styles from "./DashboardPage.module.scss";
 
 export function DashboardPage() {
   const rc = useRemoteControlContext();
@@ -28,7 +29,7 @@ export function DashboardPage() {
         actions={
           rc.can("services:control") && !rc.stale ? (
             <Button size="sm" glyph={<PlusIcon />} onClick={() => navigate("/services/new")}>
-              add service
+              <span className={styles.actionLabel}>add service</span>
             </Button>
           ) : null
         }

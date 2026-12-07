@@ -20,7 +20,7 @@ storage:
 
 metrics:
   sample_interval_ms: 2000          # 250-60000
-  retention_minutes: 15             # 1-240, in-memory history
+  retention_minutes: 60             # 1-240, in-memory history; covers the monitor's 1h window
   status_interval_ms: 5000          # 1000-60000
   cpu:
     hwmon_label: k10temp            # k10temp for AMD, coretemp for Intel

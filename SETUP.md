@@ -53,7 +53,7 @@ Every key is optional; a missing block falls back to the default below. Invalid 
 | `auth.session_ttl_hours` | `168` | 1-8760; 168 = 7 days |
 | `storage.path` | `data` | `<path>/remotecontrol.db` under the root directory |
 | `metrics.sample_interval_ms` | `2000` | 250-60000 |
-| `metrics.retention_minutes` | `15` | 1-240, size of the in-memory history |
+| `metrics.retention_minutes` | `15` | 1-240, size of the in-memory history; set it to at least `60` to fill the monitor's 1h window |
 | `metrics.status_interval_ms` | `5000` | 1000-60000, how often unit state and health checks are re-read |
 | `metrics.cpu.hwmon_label` | `k10temp` | matched against `/sys/class/hwmon/hwmon*/name`; use `coretemp` on Intel |
 | `metrics.gpu.card_path` | `""` (auto-detect) | set explicitly to a device directory such as `/sys/bus/pci/devices/0000:00:01.0` |

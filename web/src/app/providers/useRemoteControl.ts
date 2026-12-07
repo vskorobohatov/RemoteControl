@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { MetricsSnapshot, Permission, ServiceState, SessionResponse, StoredFieldSecret } from "@server/types";
 import { isUnauthorized, messageOf } from "@shared/api/client";
 import { openEventStream } from "@shared/api/events";
 import { clearSessionToken, loadSessionToken, saveSessionToken } from "@shared/api/session";
 import { clearOfflineIdentity, loadOfflineIdentity, saveOfflineIdentity } from "@shared/api/offlineIdentity";
 import { bootstrapAccount, fetchAuthStatus, fetchSession, login as loginWithPassword, logout } from "@features/auth/api";
-import { fetchHistory } from "@features/metrics/api";
+import { fetchHistory, type HistoryWindowMinutes } from "@features/metrics/api";
 import { fetchKeys, fetchServices, putServiceOptions, putServiceSecret, startService, stopService } from "@features/services/api";
 import { fetchSystem, type SystemResponse } from "@features/system/api";
 
@@ -28,6 +28,8 @@ export interface RemoteControl {
   storedSecrets: Record<string, Record<string, string>>;
   series: MetricsSnapshot[];
   sampleIntervalMs: number | null;
+  historyWindowMinutes: HistoryWindowMinutes;
+  setHistoryWindow: (minutes: HistoryWindowMinutes) => void;
   hasLoadedOnce: boolean;
   error: string | null;
   signIn: (login: string, password: string) => Promise<void>;
@@ -41,9 +43,11 @@ export interface RemoteControl {
   setOptions: (id: string, values: Record<string, string>) => Promise<boolean>;
 }
 
-const MAX_POINTS = 900;
 const POLL_INTERVAL_MS = 5000;
 const RETRY_DELAY_MS = 4000;
+/* The live series is trimmed to the selected window once its sample interval is known;
+   this floor covers the span before the first history response arrives. */
+const FALLBACK_MAX_POINTS = 900;
 
 function upsertService(list: ServiceState[], next: ServiceState): ServiceState[] {
   const index = list.findIndex((item) => item.id === next.id);
@@ -55,13 +59,20 @@ function upsertService(list: ServiceState[], next: ServiceState): ServiceState[]
   return copy;
 }
 
-function appendPoint(list: MetricsSnapshot[], next: MetricsSnapshot): MetricsSnapshot[] {
+function appendPoint(list: MetricsSnapshot[], next: MetricsSnapshot, maxPoints: number): MetricsSnapshot[] {
   const last = list.at(-1);
   if (last !== undefined && last.t >= next.t) {
     return list;
   }
   const grown = [...list, next];
-  return grown.length > MAX_POINTS ? grown.slice(grown.length - MAX_POINTS) : grown;
+  return grown.length > maxPoints ? grown.slice(grown.length - maxPoints) : grown;
+}
+
+function windowMaxPoints(windowMinutes: number, sampleIntervalMs: number | null): number {
+  if (sampleIntervalMs === null || sampleIntervalMs <= 0) {
+    return FALLBACK_MAX_POINTS;
+  }
+  return Math.max(2, Math.ceil((windowMinutes * 60_000) / sampleIntervalMs));
 }
 
 function secretsByServiceAndField(rows: StoredFieldSecret[]): Record<string, Record<string, string>> {
@@ -93,6 +104,13 @@ export function useRemoteControl(): RemoteControl {
   const [storedSecrets, setStoredSecrets] = useState<Record<string, Record<string, string>>>({});
   const [series, setSeries] = useState<MetricsSnapshot[]>([]);
   const [sampleIntervalMs, setSampleIntervalMs] = useState<number | null>(null);
+  const [historyWindowMinutes, setHistoryWindowMinutes] = useState<HistoryWindowMinutes>(15);
+  /* The stream must see the current window and sample interval without being torn down for
+     either, so its trimming reads them from refs. */
+  const historyWindowRef = useRef(historyWindowMinutes);
+  const sampleIntervalRef = useRef<number | null>(sampleIntervalMs);
+  historyWindowRef.current = historyWindowMinutes;
+  sampleIntervalRef.current = sampleIntervalMs;
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -231,9 +249,9 @@ export function useRemoteControl(): RemoteControl {
 
   /* Telemetry is a separate request because a role without metrics:view is refused,
      and a refused history must not take the service list down with it. */
-  const loadHistory = useCallback(async (): Promise<void> => {
+  const loadHistory = useCallback(async (windowMinutes: number): Promise<void> => {
     try {
-      const history = await fetchHistory();
+      const history = await fetchHistory(windowMinutes);
       setSeries(history.points);
       setSampleIntervalMs(history.sampleIntervalMs);
     } catch (caught) {
@@ -244,6 +262,14 @@ export function useRemoteControl(): RemoteControl {
       setSampleIntervalMs(null);
     }
   }, []);
+
+  const setHistoryWindow = useCallback(
+    (minutes: HistoryWindowMinutes) => {
+      setHistoryWindowMinutes(minutes);
+      void loadHistory(minutes);
+    },
+    [loadHistory],
+  );
 
   /* Stored secrets belong to services:control exactly like a start does, so a role that
      cannot start a service never fetches the value it could only have typed anyway. */
@@ -292,7 +318,7 @@ export function useRemoteControl(): RemoteControl {
 
     void bootstrap(signOutLocally);
     if (session !== null && session.permissions.includes("metrics:view")) {
-      void loadHistory();
+      void loadHistory(historyWindowMinutes);
       void loadSystem();
     }
     if (session !== null && session.permissions.includes("services:control")) {
@@ -333,7 +359,9 @@ export function useRemoteControl(): RemoteControl {
       },
       onMetrics: (snapshot) => {
         if (!disposed) {
-          setSeries((previous) => appendPoint(previous, snapshot));
+          setSeries((previous) =>
+            appendPoint(previous, snapshot, windowMaxPoints(historyWindowRef.current, sampleIntervalRef.current)),
+          );
         }
       },
       onNotice: () => {},
@@ -523,6 +551,8 @@ export function useRemoteControl(): RemoteControl {
     storedSecrets,
     series,
     sampleIntervalMs,
+    historyWindowMinutes,
+    setHistoryWindow,
     hasLoadedOnce,
     error,
     signIn,

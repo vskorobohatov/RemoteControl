@@ -1,0 +1,8 @@
+@use "../shared/styles" as *;
+
+/* On narrow screens the button keeps its plus and drops the words. */
+@include respond-to(narrow) {
+  .actionLabel {
+    @include visually-hidden;
+  }
+}
