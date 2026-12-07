@@ -9,6 +9,8 @@ import { Select } from "@shared/ui/Select";
 import { TextInput } from "@shared/ui/TextInput";
 import { PlusIcon } from "@shared/ui/icons";
 import { PageColumn, PageGrid } from "@app/layouts/PageLayout";
+import { useRemoteControlContext } from "@app/providers/RemoteControlContext";
+import { OfflineBlocked } from "@features/offline/components/OfflineBlocked";
 import { fetchDefinition, saveDefinition, validateDraftOnServer } from "./api";
 import {
   FIELD_KINDS,
@@ -36,6 +38,7 @@ interface ServiceBuilderPageProps {
 export function ServiceBuilderPage({ mode }: ServiceBuilderPageProps) {
   const navigate = useNavigate();
   const params = useParams<{ serviceId: string }>();
+  const rc = useRemoteControlContext();
   const editId = mode === "edit" ? (params.serviceId ?? "") : "";
 
   const [draft, setDraft] = useState<ServiceDraft>(emptyDraft);
@@ -110,6 +113,19 @@ export function ServiceBuilderPage({ mode }: ServiceBuilderPageProps) {
       navigate("/");
     }
   };
+
+  if (rc.stale) {
+    return (
+      <PageGrid single>
+        <PageColumn title="Service builder">
+          <OfflineBlocked what="Service definitions" />
+          <Actions align="start">
+            <Button onClick={() => navigate("/")}>back to dashboard</Button>
+          </Actions>
+        </PageColumn>
+      </PageGrid>
+    );
+  }
 
   if (loading) {
     return (

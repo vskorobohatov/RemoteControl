@@ -450,9 +450,21 @@ Every response carries `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Po
 
 ## 9. Installing the dashboard as a phone app (PWA)
 
-The dashboard ships a web manifest and a service worker, so a phone can install it: Android Chrome offers "Install app", iOS Safari has "Add to Home Screen". Page navigations, hashed assets and fonts are cached; `/api/*` including the event stream is never cached. Offline, the installed app opens with the last data it saw and the status badge reads `offline · cached`.
+The dashboard ships a web manifest and a service worker, so a phone can install it: Android Chrome offers "Install app", iOS Safari has "Add to Home Screen". Page navigations, hashed assets and fonts are cached; `/api/*` including the event stream is never cached.
 
 Two conditions: the origin must be a secure context (HTTPS or `localhost`), and the app must have been opened once while online. The PNG icons are generated from `web/public/icons/icon.svg` with `npm run icons` after editing it.
+
+### What an installed app shows when the host is off
+
+A tunnel in front of a stopped machine answers navigations itself — Cloudflare returns error `1033` as a response that did not fail at the transport level. The service worker therefore judges every navigation response instead of only catching a rejected fetch: unless it is our own HTML at our origin with a 2xx status, it serves the cached shell. Only our own HTML may overwrite that cache, so an error page can never be stored in its place.
+
+Inside the app nothing pretends to know about the host. The last signed-in login and role are kept in `localStorage` for exactly one purpose — deciding between the sign-in form and the console — and are dropped on a real 401 or a sign-out. That identity carries no token and no permissions, so:
+
+- the status badge reads `offline`, and an amber *host unreachable* banner with a **refresh** button replaces the error banner;
+- every page renders its navigation and an empty state saying what needs the host; no request is sent for data that cannot arrive;
+- counters, telemetry and account lists show nothing rather than zeroes or whatever was last visible.
+
+Pressing *refresh* retries against the live host and returns to the normal console as soon as it answers. A fresh install that was never opened online cannot show any of this — there is no cached shell — so it gets a plain "host unreachable" page from the service worker instead.
 
 ## 10. Troubleshooting
 
@@ -466,6 +478,7 @@ Two conditions: the origin must be a secure context (HTTPS or `localhost`), and 
 | `the last admin account cannot be demoted` or `... cannot be deleted` | create a second admin first |
 | `Failed to create bus connection`, `Unknown user` | no systemd user session; run inside a login session where `XDG_RUNTIME_DIR` is set, or enable lingering |
 | the *Controls* buttons are greyed out | polkit will not let this session power the machine: `systemctl --dry-run poweroff` says whether it would. The card never falls back to `sudo` |
+| the installed app shows Cloudflare's error page instead of the console | the host is off, so the tunnel answered the navigation itself (`1033`). The service worker serves the cached shell for anything that is not our own HTML — if it does not, the app was never opened while online, or an older worker still owns the page: close and reopen it once with the host on |
 | `unit rc-x.scope did not become active within 10s` | the command exits immediately; read `logs/<id>.log` and `journalctl --user -u rc-x.scope` |
 | Service shows `failed` with a `lastExitCode` | the command itself failed; its output is in the log file |
 | `cpu.temperatureC` is `null` | wrong `metrics.cpu.hwmon_label`; list what exists with `cat /sys/class/hwmon/hwmon*/name` |

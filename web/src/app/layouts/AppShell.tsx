@@ -5,6 +5,7 @@ import { Button } from "@shared/ui/Button";
 import { classnames } from "@shared/ui/controls";
 import { CloseIcon, MenuIcon } from "@shared/ui/icons";
 import { RoleTag } from "@features/auth/components/RoleTag";
+import { OfflineNotice } from "@features/offline/components/OfflineNotice";
 import { useRemoteControlContext } from "../providers/RemoteControlContext";
 import styles from "./AppShell.module.scss";
 
@@ -34,11 +35,20 @@ function statusLabel(rc: ReturnType<typeof useRemoteControlContext>): string {
   return STATUS_LABEL[rc.status] ?? rc.status;
 }
 
+/**
+ * Offline the client holds no permissions, so the nav cannot be filtered by them. It shows every
+ * destination instead - each one renders its own empty state, which is more honest than a menu that
+ * looks like the account lost its rights.
+ */
+function visibleNav(rc: ReturnType<typeof useRemoteControlContext>): NavItem[] {
+  return rc.stale ? NAV : NAV.filter((item) => rc.can(item.permission));
+}
+
 export function AppShell() {
   const rc = useRemoteControlContext();
   const account = rc.session?.user ?? null;
   const [menuOpen, setMenuOpen] = useState(false);
-  const items = NAV.filter((item) => rc.can(item.permission));
+  const items = visibleNav(rc);
   const menuToggleRef = useRef<HTMLButtonElement>(null);
   const menuCloseRef = useRef<HTMLButtonElement>(null);
 
@@ -176,7 +186,9 @@ export function AppShell() {
         </div>
       </div>
 
-      {rc.error !== null ? (
+      {rc.stale ? (
+        <OfflineNotice />
+      ) : rc.error !== null ? (
         <div className={styles.banner}>
           <span>{rc.error}</span>
           <Button onClick={rc.reconnect}>retry</Button>

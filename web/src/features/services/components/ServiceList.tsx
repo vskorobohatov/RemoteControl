@@ -7,13 +7,18 @@ interface ServiceListProps {
   services: ServiceState[];
   storedSecrets: Record<string, Record<string, string>>;
   canControl: boolean;
+  /** The host answers nothing: an empty list here means unknown, not undefined. */
+  stale?: boolean;
   animate?: boolean;
   onToggle: (id: string) => Promise<void>;
   onDetails: (id: string) => void;
 }
 
-export function ServiceList({ services, storedSecrets, canControl, animate, onToggle, onDetails }: ServiceListProps) {
+export function ServiceList({ services, storedSecrets, canControl, stale, animate, onToggle, onDetails }: ServiceListProps) {
   if (services.length === 0) {
+    if (stale === true) {
+      return <EmptyState>No service is known while the host is unreachable.</EmptyState>;
+    }
     return (
       <EmptyState>
         No services defined. Add entries to <code>config/services.yaml</code> on the remote host, or use the

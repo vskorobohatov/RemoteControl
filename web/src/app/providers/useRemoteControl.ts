@@ -3,6 +3,7 @@ import type { MetricsSnapshot, Permission, ServiceState, SessionResponse, Stored
 import { isUnauthorized, messageOf } from "@shared/api/client";
 import { openEventStream } from "@shared/api/events";
 import { clearSessionToken, loadSessionToken, saveSessionToken } from "@shared/api/session";
+import { clearOfflineIdentity, loadOfflineIdentity, saveOfflineIdentity } from "@shared/api/offlineIdentity";
 import { bootstrapAccount, fetchAuthStatus, fetchSession, login as loginWithPassword, logout } from "@features/auth/api";
 import { fetchHistory } from "@features/metrics/api";
 import { fetchKeys, fetchServices, putServiceOptions, putServiceSecret, startService, stopService } from "@features/services/api";
@@ -10,15 +11,17 @@ import { fetchSystem, type SystemResponse } from "@features/system/api";
 
 export type ConnectionStatus = "needs-account" | "connecting" | "live" | "reconnecting" | "offline";
 
-export interface Notice {
-  id: number;
-  message: string;
-}
-
 export interface RemoteControl {
   status: ConnectionStatus;
   needsBootstrap: boolean;
   session: SessionResponse | null;
+  /**
+   * True while the session is only the identity this device last signed in with and nothing about
+   * the host is known. Every page shows an empty state instead of a loader while it holds.
+   */
+  stale: boolean;
+  /** When that identity was saved, or null when the session came from the server just now. */
+  cachedAt: number | null;
   can: (permission: Permission) => boolean;
   system: SystemResponse | null;
   services: ServiceState[];
@@ -26,7 +29,6 @@ export interface RemoteControl {
   series: MetricsSnapshot[];
   sampleIntervalMs: number | null;
   hasLoadedOnce: boolean;
-  notices: Notice[];
   error: string | null;
   signIn: (login: string, password: string) => Promise<void>;
   createFirstAccount: (login: string, password: string) => Promise<void>;
@@ -77,6 +79,10 @@ export function useRemoteControl(): RemoteControl {
      They are set and cleared together: a token without a session is a signed-out client. */
   const [token, setToken] = useState<string | null>(() => loadSessionToken());
   const [session, setSession] = useState<SessionResponse | null>(null);
+  /* The offline session is built from this device's last sign-in, so it is tracked apart from a
+     session the server actually answered with; nothing may be inferred about the host from it. */
+  const [stale, setStale] = useState(false);
+  const [cachedAt, setCachedAt] = useState<number | null>(null);
   const [needsBootstrap, setNeedsBootstrap] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<ConnectionStatus>(() =>
@@ -88,7 +94,6 @@ export function useRemoteControl(): RemoteControl {
   const [series, setSeries] = useState<MetricsSnapshot[]>([]);
   const [sampleIntervalMs, setSampleIntervalMs] = useState<number | null>(null);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
-  const [notices, setNotices] = useState<Notice[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const can = useCallback(
@@ -105,8 +110,26 @@ export function useRemoteControl(): RemoteControl {
     setHasLoadedOnce(false);
   }, []);
 
-  const pushNotice = useCallback((message: string) => {
-    setNotices((previous) => [...previous.slice(-4), { id: Date.now(), message }]);
+  /* A session built from this device's last sign-in. It carries no permissions on purpose: the role
+     table lives on the server and must not be mirrored here, so a stale view decides what to show by
+     the `stale` flag rather than by pretending to know what the account may do. */
+  const offlineSession = useCallback((): SessionResponse | null => {
+    const identity = loadOfflineIdentity();
+    if (identity === null) {
+      return null;
+    }
+    return {
+      user: {
+        id: 0,
+        login: identity.login,
+        role: identity.role,
+        createdAt: 0,
+        updatedAt: 0,
+        lastLoginAt: null,
+      },
+      permissions: [],
+      expiresAt: 0,
+    };
   }, []);
 
   /* Who is this, and does the server even have accounts yet? Runs on mount and on every
@@ -120,13 +143,24 @@ export function useRemoteControl(): RemoteControl {
           const existing = await fetchSession();
           if (!disposed) {
             setSession(existing);
+            setStale(false);
+            setCachedAt(null);
             setNeedsBootstrap(false);
             setError(null);
+            saveOfflineIdentity(existing.user.login, existing.user.role);
           }
           return;
         } catch (caught) {
           if (!isUnauthorized(caught)) {
+            /* The host answered nothing. If this device signed in before, show the shell around that
+               identity so the app is navigable; otherwise there is genuinely nothing to show. */
+            const fallback = offlineSession();
             if (!disposed) {
+              if (fallback !== null) {
+                setSession(fallback);
+                setStale(true);
+                setCachedAt(loadOfflineIdentity()?.savedAt ?? null);
+              }
               setError(messageOf(caught));
               setStatus("offline");
             }
@@ -134,6 +168,7 @@ export function useRemoteControl(): RemoteControl {
           }
           /* Expired or revoked: drop it and fall through to the sign-in form. */
           clearSessionToken();
+          clearOfflineIdentity();
           setToken(null);
         }
       }
@@ -157,7 +192,7 @@ export function useRemoteControl(): RemoteControl {
     return () => {
       disposed = true;
     };
-  }, [attempt]);
+  }, [attempt, offlineSession]);
 
   const bootstrap = useCallback(
     async (onSessionExpired: () => void): Promise<void> => {
@@ -225,6 +260,11 @@ export function useRemoteControl(): RemoteControl {
 
   useEffect(() => {
     if (token === null) {
+      return;
+    }
+    /* Nothing about the host is knowable while the session is only this device's last sign-in, so
+       no request is fired at all - the empty states say so instead of a loader that can never end. */
+    if (stale) {
       return;
     }
 
@@ -296,11 +336,7 @@ export function useRemoteControl(): RemoteControl {
           setSeries((previous) => appendPoint(previous, snapshot));
         }
       },
-      onNotice: (message) => {
-        if (!disposed) {
-          pushNotice(message);
-        }
-      },
+      onNotice: () => {},
       onOpen: () => {
         if (!disposed) {
           setStatus("live");
@@ -330,13 +366,16 @@ export function useRemoteControl(): RemoteControl {
         window.clearTimeout(retryTimer);
       }
     };
-  }, [token, session, attempt, bootstrap, clearData, loadHistory, loadKeys, loadSystem, pushNotice]);
+  }, [token, session, attempt, stale, bootstrap, clearData, loadHistory, loadKeys, loadSystem]);
 
   const startSession = useCallback(
     (result: SessionResponse & { token: string }) => {
       saveSessionToken(result.token);
+      saveOfflineIdentity(result.user.login, result.user.role);
       clearData();
       setError(null);
+      setStale(false);
+      setCachedAt(null);
       setStatus("connecting");
       setSession(result);
       setToken(result.token);
@@ -365,10 +404,12 @@ export function useRemoteControl(): RemoteControl {
       /* The server may already be gone; the local session has to end either way. */
     }
     clearSessionToken();
+    clearOfflineIdentity();
     setToken(null);
     setSession(null);
+    setStale(false);
+    setCachedAt(null);
     clearData();
-    setNotices([]);
     setStatus("needs-account");
   }, [clearData]);
 
@@ -381,19 +422,31 @@ export function useRemoteControl(): RemoteControl {
     try {
       const current = await fetchSession();
       setSession(current);
+      setStale(false);
+      setCachedAt(null);
+      saveOfflineIdentity(current.user.login, current.user.role);
     } catch (caught) {
       if (isUnauthorized(caught)) {
         clearSessionToken();
+        clearOfflineIdentity();
         setToken(null);
         setSession(null);
+        setStale(false);
+        setCachedAt(null);
         clearData();
         setStatus("needs-account");
       }
     }
   }, [clearData]);
 
+  /* Leaving the offline view. The stale session is dropped first so nothing in the shell can read
+     it as live while the retry is in flight; if the host still answers nothing, the resolver puts it
+     back and the notice reappears. */
   const reconnect = useCallback(() => {
     setError(null);
+    setStale(false);
+    setCachedAt(null);
+    setSession(null);
     setStatus(token === null ? "needs-account" : "connecting");
     setAttempt((value) => value + 1);
   }, [token]);
@@ -414,19 +467,16 @@ export function useRemoteControl(): RemoteControl {
     async (
       id: string,
       values: Record<string, string>,
-      action: (id: string, values: Record<string, string>) => Promise<{ service: ServiceState; message: string }>,
+      action: (id: string, values: Record<string, string>) => Promise<{ service: ServiceState }>,
     ) => {
       try {
         const result = await action(id, values);
         setServices((previous) => upsertService(previous, result.service));
-        if (result.message.length > 0) {
-          pushNotice(`${id}: ${result.message}`);
-        }
-      } catch (caught) {
-        pushNotice(`${id}: ${messageOf(caught)}`);
+      } catch {
+        /* The failure reaches the reader as the service's own lastError through the stream. */
       }
     },
-    [pushNotice],
+    [],
   );
 
   const start = useCallback(
@@ -442,37 +492,31 @@ export function useRemoteControl(): RemoteControl {
       try {
         const result = await putServiceSecret(id, fieldKey, value);
         setServices((previous) => upsertService(previous, result.service));
-        if (result.message.length > 0) {
-          pushNotice(`${id}: ${result.message}`);
-        }
         await loadKeys();
         return true;
-      } catch (caught) {
-        pushNotice(`${id}: ${messageOf(caught)}`);
+      } catch {
         return false;
       }
     },
-    [pushNotice, loadKeys],
+    [loadKeys],
   );
 
   const setOptions = useCallback(async (id: string, values: Record<string, string>): Promise<boolean> => {
     try {
       const result = await putServiceOptions(id, values);
       setServices((previous) => upsertService(previous, result.service));
-      if (result.message.length > 0) {
-        pushNotice(`${id}: ${result.message}`);
-      }
       return true;
-    } catch (caught) {
-      pushNotice(`${id}: ${messageOf(caught)}`);
+    } catch {
       return false;
     }
-  }, [pushNotice]);
+  }, []);
 
   return {
     status,
     needsBootstrap,
     session,
+    stale,
+    cachedAt,
     can,
     system,
     services,
@@ -480,7 +524,6 @@ export function useRemoteControl(): RemoteControl {
     series,
     sampleIntervalMs,
     hasLoadedOnce,
-    notices,
     error,
     signIn,
     createFirstAccount,

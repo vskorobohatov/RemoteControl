@@ -45,6 +45,14 @@ export function formatClock(timestamp: number | null): string {
   return new Date(timestamp).toLocaleTimeString([], { hour12: false });
 }
 
+/** A moment far enough back to want its date too, unlike the telemetry clock. */
+export function formatTimestamp(timestamp: number | null): string {
+  if (timestamp === null) {
+    return "—";
+  }
+  return new Date(timestamp).toLocaleString([], { hour12: false });
+}
+
 export function formatLoad(load: [number, number, number]): string {
   return load.map((value) => value.toFixed(2)).join(" · ");
 }

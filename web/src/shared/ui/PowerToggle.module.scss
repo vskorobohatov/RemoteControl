@@ -47,7 +47,8 @@
 @include respond-to(narrow) {
   .toggle {
     height: $touch-height;
-    width: 62px;
+    width: 64px;
+    overflow: hidden;
 
     .knob {
       width: 20px;
@@ -55,8 +56,9 @@
     }
   }
 
-  /* The knob may travel the full inner width, which a fixed 18px would not fill. */
+  /* The knob may travel the full inner width (64 - 2 border - 20 knob - 6 margin = 36px),
+     which a fixed 18px would not fill. */
   .on .knob {
-    transform: translateX(38px);
+    transform: translateX(36px);
   }
 }

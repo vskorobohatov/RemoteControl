@@ -3,7 +3,6 @@ import { PageColumn, PageGrid } from "@app/layouts/PageLayout";
 import { useRemoteControlContext } from "@app/providers/RemoteControlContext";
 import { ServiceList } from "@features/services/components/ServiceList";
 import { Button } from "@shared/ui/Button";
-import { NoticeList } from "@shared/ui/NoticeList";
 import { Counter } from "@shared/ui/Status";
 import { PlusIcon } from "@shared/ui/icons";
 
@@ -18,26 +17,27 @@ export function DashboardPage() {
       <PageColumn
         title="Services"
         counters={
-          <>
-            <Counter tone="ok">{running} active</Counter>
-            <Counter tone="danger">{failing} attention</Counter>
-            <Counter>{rc.services.length} defined</Counter>
-          </>
+          rc.stale ? undefined : (
+            <>
+              <Counter tone="ok">{running} active</Counter>
+              <Counter tone="danger">{failing} attention</Counter>
+              <Counter>{rc.services.length} defined</Counter>
+            </>
+          )
         }
         actions={
-          rc.can("services:control") ? (
+          rc.can("services:control") && !rc.stale ? (
             <Button size="sm" glyph={<PlusIcon />} onClick={() => navigate("/services/new")}>
               add service
             </Button>
           ) : null
         }
       >
-        <NoticeList notices={rc.notices.map((notice) => notice.message)} />
-
         <ServiceList
           services={rc.services}
           storedSecrets={rc.storedSecrets}
           canControl={rc.can("services:control")}
+          stale={rc.stale}
           animate={!rc.hasLoadedOnce}
           onToggle={(id) => {
             const service = rc.services.find((entry) => entry.id === id);

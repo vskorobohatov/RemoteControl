@@ -13,6 +13,11 @@ import { ServiceDetailsPage } from "@features/services/details/ServiceDetailsPag
 
 function RequirePermission({ permission, children }: { permission: Permission; children: ReactNode }) {
   const rc = useRemoteControlContext();
+  /* Offline the client holds no permissions, so this gate cannot be trusted either way; the page it
+     guards renders its own empty state instead of bouncing to a dashboard that knows nothing. */
+  if (rc.stale) {
+    return <>{children}</>;
+  }
   return rc.can(permission) ? <>{children}</> : <Navigate to="/" replace />;
 }
 

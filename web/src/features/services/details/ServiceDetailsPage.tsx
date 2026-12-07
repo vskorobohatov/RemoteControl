@@ -126,9 +126,13 @@ export function ServiceDetailsPage() {
     return (
       <PageGrid single>
         <PageColumn title="Service">
-          <EmptyState>
-            No service named <code>{serviceId}</code>. It may have been removed from the services file.
-          </EmptyState>
+          {rc.stale ? (
+            <EmptyState>No service is known while the host is unreachable.</EmptyState>
+          ) : (
+            <EmptyState>
+              No service named <code>{serviceId}</code>. It may have been removed from the services file.
+            </EmptyState>
+          )}
           <Actions>
             <Button glyph={<ArrowLeftIcon />} onClick={() => navigate("/")}>
               back to dashboard
