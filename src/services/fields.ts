@@ -64,6 +64,39 @@ function fieldArgs(field: ServiceField, value: string): string[] {
   }
 }
 
+/** Drops stored values the current fields would refuse, so a hand-edited config does not poison the next start. */
+export function sanitizeStoredValues(fields: ServiceField[], stored: Record<string, string>): Record<string, string> {
+  const clean: Record<string, string> = {};
+  for (const field of fields) {
+    if (field.kind === "secret") {
+      continue;
+    }
+    const value = stored[field.key];
+    if (value === undefined) {
+      continue;
+    }
+    switch (field.kind) {
+      case "select":
+        if (!field.options.some((option) => option.value === value)) {
+          continue;
+        }
+        break;
+      case "int":
+        if (!/^-?\d+$/.test(value)) {
+          continue;
+        }
+        break;
+      case "toggle":
+        if (!isToggleValue(value)) {
+          continue;
+        }
+        break;
+    }
+    clean[field.key] = value;
+  }
+  return clean;
+}
+
 /** Composes the argv of one start from every declared field, in declared order. */
 export function resolveFieldInputs(
   serviceId: string,

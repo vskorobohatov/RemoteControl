@@ -12,6 +12,7 @@ import { MetricsStore } from "./metrics/store.js";
 import { collectSystemInfo } from "./systeminfo.js";
 import { ServiceManager } from "./services/manager.js";
 import { FieldSecretStore } from "./services/keystore.js";
+import { FieldValueStore } from "./services/valuestore.js";
 import { ServiceRegistry } from "./services/registry.js";
 import { SessionStore } from "./users/sessions.js";
 import { UserRepository } from "./users/repository.js";
@@ -37,11 +38,12 @@ async function main(): Promise<void> {
   const sampler = new MetricsSampler(config.metrics, store, bus);
   /* Secrets live in the database, so the store opens only after its table exists. */
   const serviceSecrets = new FieldSecretStore(db);
+  const serviceValues = new FieldValueStore(db);
   /* The id sets a definition write refreshes: existing = every id known, owned = ids the
      builder wrote itself. Both start from the config that was just loaded. */
   const existingServiceIds = new Set(config.services.map((service) => service.id));
   const ownedServiceIds = new Set(config.ownedServiceIds);
-  const services = new ServiceManager(config, bus, serviceSecrets, ownedServiceIds);
+  const services = new ServiceManager(config, bus, serviceSecrets, serviceValues, ownedServiceIds);
   const registry = new ServiceRegistry(config.servicesFile, existingServiceIds, ownedServiceIds);
   const updates = new UpdateService(config, bus);
   const host = new HostControl();
@@ -77,6 +79,7 @@ async function main(): Promise<void> {
 
   await services.adoptRunningUnits();
   const staleSecrets = services.pruneStoredSecrets();
+  const staleValues = services.pruneStoredValues();
   sampler.start();
 
   const timers: NodeJS.Timeout[] = [];
@@ -108,6 +111,9 @@ async function main(): Promise<void> {
   }
   if (staleSecrets > 0) {
     app.log.info({ secrets: staleSecrets }, "stored service secrets of services no longer in the file removed");
+  }
+  if (staleValues > 0) {
+    app.log.info({ values: staleValues }, "stored service field values of services no longer in the file removed");
   }
   app.log.info(
     { host: config.server.host, port: config.server.port, services: config.services.length, users: users.list().length },

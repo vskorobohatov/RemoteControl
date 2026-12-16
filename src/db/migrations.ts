@@ -65,6 +65,19 @@ export const MIGRATIONS: readonly Migration[] = [
       DROP TABLE service_keys;
     `,
   },
+  {
+    id: 4,
+    name: "service-field-values",
+    sql: `
+      CREATE TABLE service_field_values (
+        service_id TEXT  NOT NULL,
+        field_key  TEXT  NOT NULL,
+        value      TEXT  NOT NULL,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (service_id, field_key)
+      );
+    `,
+  },
 ];
 
 /** Applies every pending migration, each in its own transaction. Safe to call on every start. */

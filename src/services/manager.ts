@@ -7,8 +7,9 @@ import { EventBus } from "../lib/bus.js";
 import { runCommand } from "../lib/run.js";
 import { checkHealth } from "./health.js";
 import { InvalidFieldValueError, UnknownServiceError } from "./errors.js";
-import { resolveFieldInputs, resolveSecretEnv } from "./fields.js";
+import { resolveFieldInputs, resolveSecretEnv, sanitizeStoredValues } from "./fields.js";
 import { FieldSecretStore } from "./keystore.js";
+import { FieldValueStore } from "./valuestore.js";
 import { serviceAccessLink } from "../lib/publicurl.js";
 import { SystemdSupervisor } from "./systemd.js";
 import type { ServiceExit } from "./systemd.js";
@@ -72,14 +73,14 @@ function createManaged(config: AppConfig, serviceConfig: ServiceConfig, editable
 
 export class ServiceManager {
   private readonly services = new Map<string, ManagedService>();
-  /** The non-secret field values of each service's last start, for the "reuse" path. */
-  private readonly lastValues = new Map<string, Record<string, string>>();
   readonly supervisor = new SystemdSupervisor();
 
   constructor(
     private readonly config: AppConfig,
     private readonly bus: EventBus,
     private readonly secrets: FieldSecretStore,
+    /** The non-secret field values of each service's last start, kept across server restarts. */
+    private readonly values: FieldValueStore,
     /** Ids defined in the include directory the builder owns; every other service is read-only here. */
     private readonly ownedIds: ReadonlySet<string> = new Set(),
   ) {
@@ -88,6 +89,11 @@ export class ServiceManager {
       const managed = createManaged(this.config, serviceConfig, this.ownedIds.has(serviceConfig.id));
       /* A secret this service started with before this server came up is still its secret. */
       managed.state.rememberedFields = this.rememberedKeys(managed);
+      /* So is its last choice of preset and other non-secret options, once still acceptable. */
+      managed.state.values = sanitizeStoredValues(
+        serviceConfig.fields,
+        this.values.valuesFor(serviceConfig.id),
+      );
       this.services.set(serviceConfig.id, managed);
     }
   }
@@ -102,6 +108,10 @@ export class ServiceManager {
       if (existing === undefined) {
         const managed = createManaged(this.config, serviceConfig, ownedIds.has(serviceConfig.id));
         managed.state.rememberedFields = this.rememberedKeys(managed);
+        managed.state.values = sanitizeStoredValues(
+          serviceConfig.fields,
+          this.values.valuesFor(serviceConfig.id),
+        );
         this.services.set(serviceConfig.id, managed);
         this.publish(managed);
         continue;
@@ -117,13 +127,18 @@ export class ServiceManager {
       existing.state.fields = publicFields(serviceConfig);
       existing.state.editable = ownedIds.has(serviceConfig.id);
       existing.state.rememberedFields = this.rememberedKeys(existing);
+      /* New fields may have dropped an old choice: reread the stored values through the new field set. */
+      existing.state.values = sanitizeStoredValues(
+        serviceConfig.fields,
+        this.values.valuesFor(serviceConfig.id),
+      );
       this.publish(existing);
     }
 
     for (const [id, service] of [...this.services]) {
       if (!services.some((serviceConfig) => serviceConfig.id === id) && service.state.status === "stopped" && !service.busy) {
         this.services.delete(id);
-        this.lastValues.delete(id);
+        this.values.clear(id);
       }
     }
   }
@@ -131,6 +146,11 @@ export class ServiceManager {
   /** Forgets stored secrets of services that the services file no longer names. */
   pruneStoredSecrets(): number {
     return this.secrets.pruneUnknown([...this.services.keys()]);
+  }
+
+  /** Forgets stored field values of services that the services file no longer names. */
+  pruneStoredValues(): number {
+    return this.values.pruneUnknown([...this.services.keys()]);
   }
 
   /** The remembered secrets, for the one route the dashboard reads them back from. */
@@ -193,7 +213,7 @@ export class ServiceManager {
 
     /* Resolved before anything changes: an unknown choice is a refusal, not a service
        that half started and then reports a failure. */
-    const previous = this.lastValues.get(id) ?? {};
+    const previous = sanitizeStoredValues(service.config.fields, this.values.valuesFor(id));
     const resolved = resolveFieldInputs(id, service.config.start, service.config.fields, requested, previous);
 
     const secrets: Record<string, string> = {};
@@ -252,7 +272,7 @@ export class ServiceManager {
       if (!service.exited) {
         service.supervisor = result.supervisor;
       }
-      this.lastValues.set(id, resolved.values);
+      this.values.remember(id, resolved.values);
       /* Secrets only earn storage once a start actually spawned something: the values live in
          the database so the next start after a server restart finds them. */
       for (const field of service.config.fields) {
@@ -282,7 +302,7 @@ export class ServiceManager {
     /* resolveFieldInputs refuses unknown keys and out-of-range values exactly like a start does,
        but nothing spawns here - only its resolved values are kept. */
     const resolved = resolveFieldInputs(id, service.config.start, service.config.fields, requested, {});
-    this.lastValues.set(id, resolved.values);
+    this.values.remember(id, resolved.values);
     service.state.values = resolved.values;
     this.publish(service);
     return { service: { ...service.state }, message: "options saved" };
