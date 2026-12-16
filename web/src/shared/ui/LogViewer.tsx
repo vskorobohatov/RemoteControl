@@ -26,7 +26,7 @@ export function LogViewer({ log, fallbackPath, truncateBytes }: LogViewerProps) 
     if (element !== null && !element.open) {
       element.showModal();
     }
-  }, []);
+  }, [expanded]);
 
   useLayoutEffect(() => {
     const element = body.current;
