@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { UpdateStatus } from "@server/types";
+import type { UpdatePhase, UpdateStatus } from "@server/types";
 import { messageOf } from "@shared/api/client";
 import { applyUpdate, checkForUpdates, fetchUpdateStatus, resetUpdateStatus } from "../api";
 
@@ -24,6 +24,7 @@ export function useUpdate(): UpdateController {
   const [checkBusy, setCheckBusy] = useState(false);
   const pollTimer = useRef<number | null>(null);
   const baselineVersion = useRef<string | null>(null);
+  const phaseRef = useRef<UpdatePhase | null>(null);
 
   const stopPolling = useCallback(() => {
     if (pollTimer.current !== null) {
@@ -35,7 +36,9 @@ export function useUpdate(): UpdateController {
   const refresh = useCallback(async (): Promise<UpdateStatus | null> => {
     try {
       const next = await fetchUpdateStatus();
+      phaseRef.current = next.phase;
       setStatus(next);
+      setError(null);
 
       if (baselineVersion.current !== null && next.currentVersion !== baselineVersion.current) {
         baselineVersion.current = null;
@@ -46,8 +49,9 @@ export function useUpdate(): UpdateController {
       }
       return next;
     } catch (caught) {
-      /* The server may be mid-restart here, so a failed poll is retried, not fatal. */
-      setError(messageOf(caught));
+      if (phaseRef.current === null || !ACTIVE_PHASES.has(phaseRef.current)) {
+        setError(messageOf(caught));
+      }
       return null;
     }
   }, [stopPolling]);
