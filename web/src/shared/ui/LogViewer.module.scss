@@ -24,6 +24,13 @@
   @include truncate;
 }
 
+.controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: space(1);
+}
+
 .jump {
   flex: none;
 }
@@ -51,4 +58,39 @@
 .noteError {
   border-top-color: tone-alpha(danger, 0.4);
   color: tone(danger);
+}
+
+/* The fullscreen dialog: the same box stretched over the viewport, behind a Modal-style backdrop. */
+.overlay {
+  width: min(1200px, 96vw);
+  height: 92vh;
+  height: 92dvh;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+
+  &::backdrop {
+    background: rgba(6, 8, 7, 0.78);
+    backdrop-filter: blur(4px);
+  }
+}
+
+/* The log box filling the dialog: header bar and notes stay put, the body takes the rest. */
+.expanded {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.expanded .path,
+.expanded .note {
+  flex: none;
+}
+
+.expanded .body {
+  flex: 1;
+  max-height: none;
+  min-height: 0;
 }

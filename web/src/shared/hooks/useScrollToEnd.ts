@@ -7,11 +7,13 @@ function isAtEnd(element: HTMLElement): boolean {
   return element.scrollHeight - element.scrollTop - element.clientHeight <= FOLLOW_EPSILON_PX;
 }
 
-/** Keeps a scrollable box pinned to its end while its content grows; scrolling away stops the following. */
+/** Keeps a scrollable box pinned to its end while its content grows; scrolling away stops the following.
+    `elementKey` rebinds the listener and the pin when the element itself is replaced under the same ref. */
 export function useScrollToEnd(
   ref: RefObject<HTMLElement | null>,
   ready: boolean,
   followKey: unknown,
+  elementKey?: unknown,
 ): () => void {
   const following = useRef(true);
 
@@ -41,14 +43,14 @@ export function useScrollToEnd(
     return () => {
       element.removeEventListener("scroll", onScroll);
     };
-  }, [ready, ref]);
+  }, [ready, ref, elementKey]);
 
   useLayoutEffect(() => {
     if (!ready || !following.current) {
       return;
     }
     scrollToTheEnd();
-  }, [ready, followKey, scrollToTheEnd]);
+  }, [ready, followKey, scrollToTheEnd, elementKey]);
 
   return scrollToTheEnd;
 }
