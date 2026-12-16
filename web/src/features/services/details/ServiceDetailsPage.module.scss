@@ -129,18 +129,8 @@
   margin-top: calc((font-size(xs) * 1.3 + space(1)) / 2);
 }
 
+/* Stays beside the input on every width; only the input shrinks on narrow screens. */
 .secretCopy {
+  flex: none;
   margin-top: calc((font-size(xs) * 1.3 + space(1)) / 2);
-}
-
-@include respond-to(narrow) {
-  .secretZone {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .secretCopy {
-    margin-top: 0;
-    align-self: flex-start;
-  }
 }
