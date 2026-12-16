@@ -10,6 +10,8 @@ export interface MenuAction {
   disabled?: boolean;
   tone?: "danger";
   title?: string;
+  /** If true, the menu stays open after this action is selected (for two-step confirmations). */
+  keepOpen?: boolean;
 }
 
 interface MenuProps {
@@ -146,7 +148,9 @@ export function Menu({ label, actions, className }: MenuProps) {
               title={action.title}
               tabIndex={-1}
               onClick={() => {
-                setOpen(false);
+                if (!action.keepOpen) {
+                  setOpen(false);
+                }
                 action.onSelect();
               }}
               onKeyDown={onItemKeyDown(index)}

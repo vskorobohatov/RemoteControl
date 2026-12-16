@@ -49,6 +49,7 @@ export function UserCard({ user, busy, isSelf, animate, draft, onEdit, onDraft, 
               tone: "danger",
               disabled: busy || isSelf,
               title: isSelf ? "you cannot delete the account you are signed in with" : undefined,
+              keepOpen: true,
               onSelect: () => setArmed(true),
             },
       ];
