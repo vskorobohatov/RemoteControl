@@ -1,7 +1,7 @@
 import type { MetricsSnapshot } from "@server/types";
 import { request } from "@shared/api/client";
 
-export const HISTORY_WINDOWS_MINUTES = [5, 15, 30, 60] as const;
+export const HISTORY_WINDOWS_MINUTES = [1, 5, 15, 30, 60] as const;
 export type HistoryWindowMinutes = (typeof HISTORY_WINDOWS_MINUTES)[number];
 
 export interface HistoryResponse {

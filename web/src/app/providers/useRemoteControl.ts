@@ -104,7 +104,7 @@ export function useRemoteControl(): RemoteControl {
   const [storedSecrets, setStoredSecrets] = useState<Record<string, Record<string, string>>>({});
   const [series, setSeries] = useState<MetricsSnapshot[]>([]);
   const [sampleIntervalMs, setSampleIntervalMs] = useState<number | null>(null);
-  const [historyWindowMinutes, setHistoryWindowMinutes] = useState<HistoryWindowMinutes>(15);
+  const [historyWindowMinutes, setHistoryWindowMinutes] = useState<HistoryWindowMinutes>(1);
   /* The stream must see the current window and sample interval without being torn down for
      either, so its trimming reads them from refs. */
   const historyWindowRef = useRef(historyWindowMinutes);
