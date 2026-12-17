@@ -193,7 +193,6 @@ export function ServiceDetailsPage() {
     { label: "managed by", value: service.managedBy ?? "—" },
     { label: "pid", value: service.pid === null ? "—" : String(service.pid) },
     { label: "uptime", value: formatUptime(service.uptimeSeconds) },
-    { label: "last exit", value: service.lastExitCode === null ? "—" : String(service.lastExitCode) },
     {
       label: "health",
       value: health === null ? "—" : health.ok ? "ok" : (health.error ?? `http ${health.statusCode ?? "—"}`),
