@@ -1,7 +1,22 @@
-const SHELL_CACHE = "rc-shell-v3";
+const SHELL_CACHE = "rc-shell-v4";
 const ASSET_CACHE = "rc-assets-v1";
 
 const KEEP_CACHES = new Set([SHELL_CACHE, ASSET_CACHE]);
+
+/**
+ * The paths this app owns. Everything else on the origin belongs to a service that nginx proxies
+ * under its own id (see config/services.yaml), and those apps must be left alone: they ship their
+ * own HTML, assets and websockets, and none of them survive being answered with our shell.
+ *
+ * Kept in step with DASHBOARD_ROOTS in src/lib/offlinerules.ts by test/offline-shell.test.ts; this
+ * file is plain JavaScript that vite copies verbatim, so it cannot import that module.
+ */
+const DASHBOARD_ROOTS = ["/", "/monitor", "/settings", "/users", "/services", "/assets", "/fonts", "/icons", "/api"];
+
+/** True when `pathname` belongs to this app rather than to a proxied service. */
+function isDashboardPath(pathname) {
+  return DASHBOARD_ROOTS.some((root) => pathname === root || pathname.startsWith(`${root}/`));
+}
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -41,24 +56,35 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   const url = new URL(request.url);
+  /* Only ever touch our own origin: a proxied service may live behind another one, and cross-origin
+     requests are none of our business. */
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+  /* A path we do not own belongs to a service nginx proxies under its id. Serving it our shell would
+     hand that app our HTML, whose absolute /assets/... references then 404 under the service's prefix
+     and leave a blank page - so let the browser talk to the service directly instead. */
+  if (!isDashboardPath(url.pathname)) {
+    return;
+  }
   /* No /api/* response is ever read from or written to a cache, online or offline: an
      unreachable host must show empty states, never data from whenever it last answered. */
-  if (url.origin === self.location.origin && url.pathname.startsWith("/api/")) {
+  if (url.pathname.startsWith("/api/")) {
     return;
   }
   if (request.mode === "navigate") {
     event.respondWith(networkFirstShell(request));
     return;
   }
-  if (url.origin === self.location.origin && (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/icons/"))) {
+  if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/icons/")) {
     event.respondWith(cacheFirst(request, ASSET_CACHE));
     return;
   }
-  if (url.origin === self.location.origin && (request.destination === "style" || url.pathname === "/manifest.webmanifest")) {
+  if (request.destination === "style" || url.pathname === "/manifest.webmanifest") {
     event.respondWith(staleWhileRevalidate(request, SHELL_CACHE));
     return;
   }
-  if (url.origin === self.location.origin && url.pathname.startsWith("/fonts/")) {
+  if (url.pathname.startsWith("/fonts/")) {
     event.respondWith(cacheFirst(request, ASSET_CACHE));
   }
 });
@@ -67,7 +93,10 @@ async function networkFirstShell(request) {
   const cache = await caches.open(SHELL_CACHE);
   try {
     const response = await fetch(request);
-    if (isOwnHtml(response)) {
+    /* Cache only the dashboard's own document. A navigation to a path we do not own can no longer
+       reach here (the fetch handler returns early), but keying the write on the request URL keeps the
+       shell cache honest even if that guard ever changes. */
+    if (isOwnHtml(response) && new URL(response.url).pathname === "/") {
       cache.put("/", response.clone());
       return response;
     }

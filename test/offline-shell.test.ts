@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
-import { isOwnHtml, shouldCacheShell, shouldServeCachedShell, type ResponseFacts } from "../src/lib/offlinerules.js";
+import { isDashboardPath, isOwnHtml, shouldCacheShell, shouldServeCachedShell, DASHBOARD_ROOTS, type ResponseFacts } from "../src/lib/offlinerules.js";
 
 /* The service worker lives in web/public and vite copies it verbatim, so it cannot import this
    module. These tests pin the rule set here and assert sw.js still contains each decision, which is
@@ -63,6 +63,38 @@ describe("sw.js stays in step with these rules", () => {
   });
 
   it("keeps the shell cache named so an old build's entries are dropped", () => {
-    assert.match(source, /SHELL_CACHE = "rc-shell-v3"/);
+    assert.match(source, /SHELL_CACHE = "rc-shell-v4"/);
+  });
+
+  it("leaves a path it does not own to the service proxied behind it", () => {
+    /* The bug this pins: the worker used to answer every navigation on the origin, so a service under
+       its own prefix got our shell back, whose absolute /assets/... references then 404ed. */
+    assert.match(source, /isDashboardPath\(url\.pathname\)[\s\S]{0,80}return;/);
+  });
+
+  it("caches the shell only for the dashboard's own document", () => {
+    assert.match(source, /new URL\(response\.url\)\.pathname === "\/"/);
+  });
+});
+
+describe("the path rule that decides which requests are ours", () => {
+  it("claims the dashboard's own routes and their static roots", () => {
+    for (const pathname of ["/", "/monitor", "/settings", "/users", "/services", "/services/comfyui", "/assets/index-abc.js", "/fonts/fonts.css", "/icons/icon.svg", "/api/services"]) {
+      assert.equal(isDashboardPath(pathname), true, `${pathname} should be ours`);
+    }
+  });
+
+  it("leaves every service prefix alone, including ones that do not exist yet", () => {
+    for (const pathname of ["/comfyui/", "/comfyui/assets/index-D8i.js", "/comfyui/ws", "/strata-v2/", "/strata-v2/v1/models", "/strata/", "/some-future-service/"]) {
+      assert.equal(isDashboardPath(pathname), false, `${pathname} belongs to a service`);
+    }
+  });
+
+  it("matches sw.js on the same list of roots", () => {
+    /* The worker cannot import this module, so the two lists are compared as text instead. */
+    const source = readFileSync(SW_FILE, "utf8");
+    const match = /const DASHBOARD_ROOTS = (\[[^\]]*\]);/.exec(source);
+    assert.ok(match?.[1] !== undefined, "sw.js declares DASHBOARD_ROOTS");
+    assert.deepEqual(JSON.parse(match[1]), DASHBOARD_ROOTS);
   });
 });

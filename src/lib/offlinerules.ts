@@ -38,3 +38,20 @@ export function shouldServeCachedShell(facts: ResponseFacts): boolean {
 export function shouldCacheShell(facts: ResponseFacts): boolean {
   return isOwnHtml(facts);
 }
+
+/**
+ * The paths this app owns. nginx serves every other path on the origin from a service that runs on
+ * its own port (see config/services.yaml), and those apps must be left alone: answering one with our
+ * shell hands it HTML whose absolute /assets/... references 404 under that service's prefix, which
+ * renders as a blank page.
+ *
+ * An allow-list rather than a blocklist of service ids, so a new service works the moment it appears
+ * in the config and an unknown path fails safe by not being intercepted at all. The static roots are
+ * listed because the worker caches them; without them a dashboard asset would have no offline copy.
+ */
+export const DASHBOARD_ROOTS = ["/", "/monitor", "/settings", "/users", "/services", "/assets", "/fonts", "/icons", "/api"];
+
+/** True when `pathname` belongs to this app rather than to a service proxied under its own prefix. */
+export function isDashboardPath(pathname: string): boolean {
+  return DASHBOARD_ROOTS.some((root) => pathname === root || pathname.startsWith(`${root}/`));
+}
