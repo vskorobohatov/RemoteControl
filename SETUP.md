@@ -163,10 +163,10 @@ The older per-service spellings still load and are normalized into fields — `m
 When `server.public_url` is set, every card shows the address that service is reachable at from outside the machine, with a copy button. It is derived, never configured: the **origin** of `server.public_url` plus the service id.
 
 ```text
-https://dashboard.example.com  +  id: my-service   ->   https://dashboard.example.com/my-service
+https://dashboard.example.com  +  id: my-service   ->   https://dashboard.example.com/apps/my-service
 ```
 
-The rule is simple: **the id is the path**. Name a service `my-service` and the proxy must route `location /my-service/` to its port; a copied link that 404s means the id and the proxy path disagree. Without `server.public_url` the cards show no link at all, and the API reports `link: null` for every service.
+The rule is simple: **the id is the last path segment, under a shared `/apps` prefix**. Name a service `my-service` and the proxy must route `location /apps/my-service/` to its port; a copied link that 404s means the id and the proxy path disagree. The prefix keeps an id from colliding with a dashboard route (`/monitor`, `/settings`, ...) — a service called `monitor` is reachable at `/apps/monitor`, never at `/monitor`. Without `server.public_url` the cards show no link at all, and the API reports `link: null` for every service.
 
 ### The service builder
 
@@ -376,7 +376,7 @@ sudo nginx -t && sudo systemctl reload nginx
 
 Then point the tunnel at `http://localhost:8080` and make sure the hostname is listed in the tunnel ingress; a hostname that is missing there returns Cloudflare error `1033`.
 
-To add a service: copy the `/my-service/` block, change the location prefix to the service's **id** (that is the link the dashboard publishes for it) and the upstream port, keep the trailing slash on `proxy_pass`, and leave `location /` as the catch-all. On SELinux systems nginx may not be allowed to bind an unlabelled port or to open outbound connections:
+To add a service: copy the `/apps/my-service/` block, change the location prefix to `/apps/<the service's id>` (that is the link the dashboard publishes for it) and the upstream port, keep the trailing slash on `proxy_pass`, and leave `location /` as the catch-all. Make its bare-path redirect absolute (`return 301 https://$host/apps/<id>/`) — a relative one is expanded with this vhost's own listen port, which a tunnel does not expose. On SELinux systems nginx may not be allowed to bind an unlabelled port or to open outbound connections:
 
 ```bash
 sudo semanage port -a -t http_port_t -p tcp 8080
@@ -488,7 +488,8 @@ Pressing *refresh* retries against the live host and returns to the normal conso
 | `502` through the tunnel while `http://127.0.0.1:8790/api/health` is fine | nginx cannot reach the upstream: `sudo setsebool -P httpd_can_network_connect 1`, and label the listen port with `sudo semanage port -a -t http_port_t -p tcp 8080` |
 | Cloudflare `error code: 1033` | the hostname is missing from the tunnel ingress, or nothing listens on the origin port |
 | A card shows no service link | `server.public_url` is unset in `config/config.yaml`; see [Service links](#service-links) |
-| A copied service link 404s or opens the dashboard | the proxy has no `location /<id>/` for that service id — fix the vhost or rename the service |
+| A copied service link 404s or opens the dashboard | the proxy has no `location /apps/<id>/` for that service id — fix the vhost or rename the service |
+| A service link loads forever on a bare path | its redirect is relative (`return 301 /apps/<id>/`), so nginx expands it with this vhost's own listen port; make it absolute (`https://$host/apps/<id>/`) |
 | `no log file yet` | the service never started, or `RC_ROOT_DIR` changed and the logs live under the old root |
 | Self-update reports `git is unavailable or this checkout is not a git work tree` | `git` is not on `PATH`, or the directory was copied instead of cloned |
 | `git fetch failed: ...` | the host cannot reach `update.remote` or has no credentials for it; test by hand with `git -C <root> fetch origin` |

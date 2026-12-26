@@ -1,8 +1,12 @@
 /**
- * Public address a service is reachable at: the origin of `server.public_url` plus the service id,
- * which is the layout the nginx template routes (`location /<id>/`). Returns `null` when no usable
- * public URL is configured, so a card simply shows no link.
+ * Public address a service is reachable at: the origin of `server.public_url`, the shared `/apps`
+ * prefix and the service id. The prefix keeps the dashboard's own routes (`/`, `/monitor`, ...) from
+ * ever colliding with a service id, and it is the layout the nginx template routes
+ * (`location /apps/<id>/`). Returns `null` when no usable public URL is configured, so a card simply
+ * shows no link.
  */
+export const SERVICE_PATH_PREFIX = "apps";
+
 export function serviceAccessLink(publicUrl: string | null, id: string): string | null {
   if (publicUrl === null) {
     return null;
@@ -25,5 +29,5 @@ export function serviceAccessLink(publicUrl: string | null, id: string): string 
     return null;
   }
 
-  return `${origin.replace(/\/+$/, "")}/${id}`;
+  return `${origin.replace(/\/+$/, "")}/${SERVICE_PATH_PREFIX}/${id}`;
 }

@@ -6,8 +6,9 @@ services:
   - id: my-service                       # [a-z0-9-], max 32 chars, must be unique
     name: My Service
     description: What this service is (shown on the card)
-    # The card's access link is <origin of server.public_url>/<this id> - the id IS the path,
-    # so the proxy has to route location /my-service/ to this service's port.
+    # The card's access link is <origin of server.public_url>/apps/<this id>, so the proxy has to
+    # route location /apps/my-service/ to this service's port. The shared prefix keeps an id from
+    # colliding with a dashboard route such as /monitor or /settings.
     unit: rc-my-service                  # optional, defaults to rc-<id>
     start:
       command: /opt/my-service/start.sh  # absolute paths are safest; ${ENV} references are expanded
