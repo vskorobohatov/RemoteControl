@@ -1,5 +1,16 @@
 @use "../../../shared/styles" as *;
 
+.stack {
+  grid-template-rows: 1fr auto;
+}
+
+.content {
+  display: grid;
+  align-content: start;
+  gap: space(2);
+  min-width: 0;
+}
+
 .head {
   display: flex;
   align-items: center;
@@ -96,6 +107,18 @@
   &:focus-visible {
     @include focus-ring;
   }
+}
+
+.field {
+  display: grid;
+  gap: space(1);
+  min-width: 0;
+}
+
+.fieldLabel {
+  @include caps(caps);
+  font-size: font-size(xs);
+  color: var(--text-faint);
 }
 
 /* A value that belongs to a start is shown in the same shape as the service link: the text

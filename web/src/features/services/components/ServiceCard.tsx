@@ -11,43 +11,49 @@ import { useCopyFlash } from "@shared/hooks/useCopyFlash";
 import { STATUS_TONE, TRANSITIONAL } from "../status";
 import styles from "./ServiceCard.module.scss";
 
-/** The copy affordance of a non-secret value: the text in a selectable box, the button beside it. */
+/** A non-secret value on the card: its label, the text in a selectable box, the button beside it. */
 function ValueCopy({ label, value }: { label: string; value: string }) {
   const copy = useCopyFlash();
   return (
-    <div className={styles.valueZone}>
-      <code className={styles.valueText}>{value}</code>
-      <Button
-        variant="icon"
-        size="md"
-        active={copy.copied}
-        glyph={copy.copied ? <CheckIcon /> : <CopyIcon />}
-        onClick={() => void copy.copy(value)}
-        aria-label={copy.copied ? "value copied" : `copy ${label}`}
-        title={copy.copied ? "value copied" : `copy ${label}`}
-      />
+    <div className={styles.field}>
+      <span className={styles.fieldLabel}>{label}</span>
+      <div className={styles.valueZone}>
+        <code className={styles.valueText}>{value}</code>
+        <Button
+          variant="icon"
+          size="md"
+          active={copy.copied}
+          glyph={copy.copied ? <CheckIcon /> : <CopyIcon />}
+          onClick={() => void copy.copy(value)}
+          aria-label={copy.copied ? "value copied" : `copy ${label}`}
+          title={copy.copied ? "value copied" : `copy ${label}`}
+        />
+      </div>
     </div>
   );
 }
 
-/** A secret stays unreadable on the card: only its copy button, and only once it is stored. */
+/** A secret stays unreadable on the card: its label, dots instead of the value, the copy button once stored. */
 function SecretCopy({ field, value }: { field: FieldSpec; value: string }) {
   const copy = useCopyFlash();
   return (
-    <div className={styles.valueZone}>
-      <code className={classnames(styles.valueText, styles.masked)} aria-label={`${field.label} is hidden`}>
-        {"•".repeat(12)}
-      </code>
-      <Button
-        variant="icon"
-        size="md"
-        disabled={value.length === 0}
-        active={copy.copied}
-        glyph={copy.copied ? <CheckIcon /> : <CopyIcon />}
-        onClick={() => void copy.copy(value)}
-        aria-label={value.length > 0 ? `copy ${field.label}` : `${field.label} is not set`}
-        title={value.length > 0 ? `copy ${field.label}` : "set it on the service page"}
-      />
+    <div className={styles.field}>
+      <span className={styles.fieldLabel}>{field.label}</span>
+      <div className={styles.valueZone}>
+        <code className={classnames(styles.valueText, styles.masked)} aria-label={`${field.label} is hidden`}>
+          {"•".repeat(12)}
+        </code>
+        <Button
+          variant="icon"
+          size="md"
+          disabled={value.length === 0}
+          active={copy.copied}
+          glyph={copy.copied ? <CheckIcon /> : <CopyIcon />}
+          onClick={() => void copy.copy(value)}
+          aria-label={value.length > 0 ? `copy ${field.label}` : `${field.label} is not set`}
+          title={value.length > 0 ? `copy ${field.label}` : "set it on the service page"}
+        />
+      </div>
     </div>
   );
 }
@@ -71,65 +77,67 @@ export function ServiceCard({ service, storedSecrets, canControl, animate, onTog
   const linkCopy = useCopyFlash();
 
   return (
-    <Card accent={tone ?? undefined} animate={animate}>
-      <header className={styles.head}>
-        <div className={styles.identity}>
-          <span
-            className={classnames(
-              styles.dot,
-              tone !== null && styles[`dot-${tone}`],
-              transitional && styles.dotBlink,
-            )}
-            aria-hidden="true"
-          />
-          <h3 className={styles.name}>{service.name}</h3>
-          <code className={styles.key}>{service.id}</code>
-        </div>
-        <div className={styles.state}>
-          <StatusPill tone={tone ?? undefined}>{service.status}</StatusPill>
-          <PowerToggle
-            on={running}
-            disabled={!canControl || transitional}
-            label={running ? `stop ${service.name}` : `start ${service.name}`}
-            onChange={() => void onToggle(service.id)}
-          />
-        </div>
-      </header>
+    <Card accent={tone ?? undefined} animate={animate} className={styles.stack}>
+      <div className={styles.content}>
+        <header className={styles.head}>
+          <div className={styles.identity}>
+            <span
+              className={classnames(
+                styles.dot,
+                tone !== null && styles[`dot-${tone}`],
+                transitional && styles.dotBlink,
+              )}
+              aria-hidden="true"
+            />
+            <h3 className={styles.name}>{service.name}</h3>
+            <code className={styles.key}>{service.id}</code>
+          </div>
+          <div className={styles.state}>
+            <StatusPill tone={tone ?? undefined}>{service.status}</StatusPill>
+            <PowerToggle
+              on={running}
+              disabled={!canControl || transitional}
+              label={running ? `stop ${service.name}` : `start ${service.name}`}
+              onChange={() => void onToggle(service.id)}
+            />
+          </div>
+        </header>
 
-      {service.description.length > 0 ? <p className={styles.description}>{service.description}</p> : null}
+        {service.description.length > 0 ? <p className={styles.description}>{service.description}</p> : null}
 
-      {linkUrl !== null ? (
-        <div className={styles.link}>
-          <a
-            className={styles.linkUrl}
-            href={linkUrl}
-            target="_blank"
-            rel="noreferrer noopener"
-            title="open in a new tab"
-          >
-            {linkUrl}
-          </a>
-          <Button
-            variant="icon"
-            size="md"
-            active={linkCopy.copied}
-            glyph={linkCopy.copied ? <CheckIcon /> : <CopyIcon />}
-            onClick={() => void linkCopy.copy(linkUrl)}
-            aria-label={linkCopy.copied ? "link copied" : "copy service link"}
-            title={linkCopy.copied ? "link copied" : "copy service link"}
-          />
-        </div>
-      ) : null}
+        {linkUrl !== null ? (
+          <div className={styles.link}>
+            <a
+              className={styles.linkUrl}
+              href={linkUrl}
+              target="_blank"
+              rel="noreferrer noopener"
+              title="open in a new tab"
+            >
+              {linkUrl}
+            </a>
+            <Button
+              variant="icon"
+              size="md"
+              active={linkCopy.copied}
+              glyph={linkCopy.copied ? <CheckIcon /> : <CopyIcon />}
+              onClick={() => void linkCopy.copy(linkUrl)}
+              aria-label={linkCopy.copied ? "link copied" : "copy service link"}
+              title={linkCopy.copied ? "link copied" : "copy service link"}
+            />
+          </div>
+        ) : null}
 
-      {service.lastError !== null ? <Message tone="danger">{service.lastError}</Message> : null}
+        {service.lastError !== null ? <Message tone="danger">{service.lastError}</Message> : null}
 
-      {service.fields.map((field) => {
-        if (field.kind === "secret") {
-          return <SecretCopy key={field.key} field={field} value={storedSecrets[field.key] ?? ""} />;
-        }
-        const shown = service.values[field.key] ?? field.default;
-        return shown === null ? null : <ValueCopy key={field.key} label={field.label} value={shown} />;
-      })}
+        {service.fields.map((field) => {
+          if (field.kind === "secret") {
+            return <SecretCopy key={field.key} field={field} value={storedSecrets[field.key] ?? ""} />;
+          }
+          const shown = service.values[field.key] ?? field.default;
+          return shown === null ? null : <ValueCopy key={field.key} label={field.label} value={shown} />;
+        })}
+      </div>
 
       <Actions>
         <Button variant="secondary" onClick={() => onDetails(service.id)}>
