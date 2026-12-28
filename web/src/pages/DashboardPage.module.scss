@@ -6,3 +6,72 @@
     @include visually-hidden;
   }
 }
+
+.sortControl {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* The glyph stands in for the word on narrow screens, where the control is a bare box. */
+.sortGlyph {
+  position: absolute;
+  left: space(2);
+  display: none;
+  align-items: center;
+  color: var(--text-dim);
+  pointer-events: none;
+
+  svg {
+    display: block;
+  }
+}
+
+.sortLabel {
+  @include caps(wide);
+  font-size: font-size(xs);
+  color: var(--text-faint);
+}
+
+.sortSelect {
+  @include control-size(sm);
+  appearance: none;
+  border: 1px solid var(--border-default);
+  border-radius: radius(sm);
+  background-color: rgba(255, 255, 255, 0.03);
+  background-image: $select-arrow;
+  background-repeat: no-repeat;
+  background-position: right space(2) center;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition:
+    border-color 0.16s ease,
+    color 0.16s ease;
+
+  &:hover {
+    border-color: var(--border-strong);
+    color: var(--text-default);
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+/* The words go and the glyph takes their place: the box stays a control, not a label. */
+@include respond-to(narrow) {
+  .sortLabel {
+    @include visually-hidden;
+  }
+
+  .sortGlyph {
+    display: inline-flex;
+  }
+
+  .sortSelect {
+    padding-left: space(5);
+  }
+}

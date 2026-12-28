@@ -89,3 +89,12 @@ export function CollapseIcon() {
     </svg>
   );
 }
+
+/** Lines of falling length: the list is ordered, and the order is what this control changes. */
+export function SortIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M4 6h16M4 12h10M4 18h4" />
+    </svg>
+  );
+}
