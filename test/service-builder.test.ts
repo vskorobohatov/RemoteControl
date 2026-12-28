@@ -11,6 +11,7 @@ import { runMigrations } from "../src/db/migrations.js";
 import { EventBus } from "../src/lib/bus.js";
 import { FieldSecretStore } from "../src/services/keystore.js";
 import { FieldValueStore } from "../src/services/valuestore.js";
+import { ServiceStopStore } from "../src/services/stopstore.js";
 import { ServiceManager } from "../src/services/manager.js";
 import { ServiceRegistry } from "../src/services/registry.js";
 import { SessionStore } from "../src/users/sessions.js";
@@ -79,9 +80,10 @@ async function builderFixture(): Promise<BuilderFixture> {
   const bus = new EventBus();
   const secrets = new FieldSecretStore(db);
   const values = new FieldValueStore(db);
+  const stops = new ServiceStopStore(db);
   const existingIds = new Set(config.services.map((service) => service.id));
   const ownedIds = new Set(config.ownedServiceIds);
-  const services = new ServiceManager(config, bus, secrets, values, ownedIds);
+  const services = new ServiceManager(config, bus, secrets, values, stops, ownedIds);
   const registry = new ServiceRegistry(config.servicesFile, existingIds, ownedIds);
 
   const sessions = new SessionStore(HOUR_MS, db);

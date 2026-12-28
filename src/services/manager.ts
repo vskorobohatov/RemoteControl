@@ -10,6 +10,7 @@ import { InvalidFieldValueError, UnknownServiceError } from "./errors.js";
 import { resolveFieldInputs, resolveSecretEnv, sanitizeStoredValues } from "./fields.js";
 import { FieldSecretStore } from "./keystore.js";
 import { FieldValueStore } from "./valuestore.js";
+import { ServiceStopStore } from "./stopstore.js";
 import { serviceAccessLink } from "../lib/publicurl.js";
 import { SystemdSupervisor } from "./systemd.js";
 import type { ServiceExit } from "./systemd.js";
@@ -50,6 +51,7 @@ function createManaged(config: AppConfig, serviceConfig: ServiceConfig, editable
       managedBy: null,
       pid: null,
       startedAt: null,
+      stoppedAt: null,
       uptimeSeconds: null,
       lastExitCode: null,
       lastError: null,
@@ -81,6 +83,8 @@ export class ServiceManager {
     private readonly secrets: FieldSecretStore,
     /** The non-secret field values of each service's last start, kept across server restarts. */
     private readonly values: FieldValueStore,
+    /** When each service's last run ended, kept across server restarts for the "last used" order. */
+    private readonly stops: ServiceStopStore,
     /** Ids defined in the include directory the builder owns; every other service is read-only here. */
     private readonly ownedIds: ReadonlySet<string> = new Set(),
   ) {
@@ -94,6 +98,8 @@ export class ServiceManager {
         serviceConfig.fields,
         this.values.valuesFor(serviceConfig.id),
       );
+      /* And so is the moment its last run ended - the "last used" order outlives the stop. */
+      managed.state.stoppedAt = this.stops.stoppedAtFor(serviceConfig.id);
       this.services.set(serviceConfig.id, managed);
     }
   }
@@ -112,6 +118,7 @@ export class ServiceManager {
           serviceConfig.fields,
           this.values.valuesFor(serviceConfig.id),
         );
+        managed.state.stoppedAt = this.stops.stoppedAtFor(serviceConfig.id);
         this.services.set(serviceConfig.id, managed);
         this.publish(managed);
         continue;
@@ -139,6 +146,7 @@ export class ServiceManager {
       if (!services.some((serviceConfig) => serviceConfig.id === id) && service.state.status === "stopped" && !service.busy) {
         this.services.delete(id);
         this.values.clear(id);
+        this.stops.clear(id);
       }
     }
   }
@@ -151,6 +159,11 @@ export class ServiceManager {
   /** Forgets stored field values of services that the services file no longer names. */
   pruneStoredValues(): number {
     return this.values.pruneUnknown([...this.services.keys()]);
+  }
+
+  /** Forgets stop times of services that the services file no longer names. */
+  pruneStoredStopTimes(): number {
+    return this.stops.pruneUnknown([...this.services.keys()]);
   }
 
   /** The remembered secrets, for the one route the dashboard reads them back from. */
@@ -177,6 +190,18 @@ export class ServiceManager {
         ? null
         : Math.max(0, Math.round((Date.now() - service.state.startedAt) / 1000));
     this.bus.publish("service", { ...service.state });
+  }
+
+  /**
+   * Ends the run that startedAt describes with a stop time the dashboard can order by. A spawn
+   * that never became active leaves no startedAt behind and records nothing.
+   */
+  private recordStop(service: ManagedService, at: number): void {
+    if (service.state.startedAt === null) {
+      return;
+    }
+    service.state.stoppedAt = at;
+    this.stops.mark(service.config.id, at);
   }
 
   /** Adopt services already running, e.g. started by hand or before a server restart. */
@@ -344,6 +369,8 @@ export class ServiceManager {
 
   /** Called from the systemd-run exit event, which is attached before the spawn is awaited. */
   private handleSupervisorExit(service: ManagedService, exit: ServiceExit): void {
+    /* While startedAt still tells us the run happened, its end becomes the stop time. */
+    this.recordStop(service, Date.now());
     service.exited = true;
     service.supervisor = null;
     const exitCode = exit.signal === null ? (exit.code ?? -1) : null;
@@ -394,6 +421,7 @@ export class ServiceManager {
           return { service: { ...service.state }, message: service.state.lastError };
         }
       }
+      this.recordStop(service, Date.now());
       service.state.status = "stopped";
       service.state.pid = null;
       service.state.startedAt = null;
@@ -435,6 +463,7 @@ export class ServiceManager {
         return;
       }
       if (service.state.status !== "stopped" && service.state.status !== "failed") {
+        this.recordStop(service, Date.now());
         service.state.status = "stopped";
         service.state.pid = null;
         service.state.startedAt = null;

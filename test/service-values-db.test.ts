@@ -9,6 +9,7 @@ import { EventBus } from "../src/lib/bus.js";
 import { FieldSecretStore } from "../src/services/keystore.js";
 import { ServiceManager } from "../src/services/manager.js";
 import { FieldValueStore } from "../src/services/valuestore.js";
+import { ServiceStopStore } from "../src/services/stopstore.js";
 import type { AppConfig } from "../src/config.js";
 import type { ServiceConfig } from "../src/services/types.js";
 
@@ -117,6 +118,7 @@ describe("ServiceManager remembered values", () => {
         new EventBus(),
         new FieldSecretStore(temp.db),
         new FieldValueStore(temp.db),
+        new ServiceStopStore(temp.db),
       );
       first.setOptions("my-service", { model: "qwen4" });
 
@@ -126,6 +128,7 @@ describe("ServiceManager remembered values", () => {
         new EventBus(),
         new FieldSecretStore(reopenedDb),
         new FieldValueStore(reopenedDb),
+        new ServiceStopStore(reopenedDb),
       );
       /* The card shows the remembered preset; a plain start resolves its default against it. */
       assert.deepEqual(second.get("my-service")?.values, { model: "qwen4" });
@@ -143,6 +146,7 @@ describe("ServiceManager remembered values", () => {
         new EventBus(),
         new FieldSecretStore(temp.db),
         new FieldValueStore(temp.db),
+        new ServiceStopStore(temp.db),
       );
       assert.deepEqual(services.get("my-service")?.values, {});
     } finally {
@@ -160,6 +164,7 @@ describe("ServiceManager remembered values", () => {
         new EventBus(),
         new FieldSecretStore(temp.db),
         store,
+        new ServiceStopStore(temp.db),
       );
       services.reload([]);
       assert.deepEqual(store.valuesFor("my-service"), {});

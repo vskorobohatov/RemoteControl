@@ -13,6 +13,7 @@ import { collectSystemInfo } from "./systeminfo.js";
 import { ServiceManager } from "./services/manager.js";
 import { FieldSecretStore } from "./services/keystore.js";
 import { FieldValueStore } from "./services/valuestore.js";
+import { ServiceStopStore } from "./services/stopstore.js";
 import { ServiceRegistry } from "./services/registry.js";
 import { SessionStore } from "./users/sessions.js";
 import { UserRepository } from "./users/repository.js";
@@ -39,11 +40,12 @@ async function main(): Promise<void> {
   /* Secrets live in the database, so the store opens only after its table exists. */
   const serviceSecrets = new FieldSecretStore(db);
   const serviceValues = new FieldValueStore(db);
+  const serviceStops = new ServiceStopStore(db);
   /* The id sets a definition write refreshes: existing = every id known, owned = ids the
      builder wrote itself. Both start from the config that was just loaded. */
   const existingServiceIds = new Set(config.services.map((service) => service.id));
   const ownedServiceIds = new Set(config.ownedServiceIds);
-  const services = new ServiceManager(config, bus, serviceSecrets, serviceValues, ownedServiceIds);
+  const services = new ServiceManager(config, bus, serviceSecrets, serviceValues, serviceStops, ownedServiceIds);
   const registry = new ServiceRegistry(config.servicesFile, existingServiceIds, ownedServiceIds);
   const updates = new UpdateService(config, bus);
   const host = new HostControl();
@@ -80,6 +82,7 @@ async function main(): Promise<void> {
   await services.adoptRunningUnits();
   const staleSecrets = services.pruneStoredSecrets();
   const staleValues = services.pruneStoredValues();
+  const staleStops = services.pruneStoredStopTimes();
   sampler.start();
 
   const timers: NodeJS.Timeout[] = [];
@@ -114,6 +117,9 @@ async function main(): Promise<void> {
   }
   if (staleValues > 0) {
     app.log.info({ values: staleValues }, "stored service field values of services no longer in the file removed");
+  }
+  if (staleStops > 0) {
+    app.log.info({ stops: staleStops }, "stored service stop times of services no longer in the file removed");
   }
   app.log.info(
     { host: config.server.host, port: config.server.port, services: config.services.length, users: users.list().length },

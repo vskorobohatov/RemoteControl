@@ -12,16 +12,32 @@ import styles from "./DashboardPage.module.scss";
 type SortMode = "lastUsed" | "alphabetical";
 
 const SORT_OPTIONS: readonly { value: SortMode; label: string }[] = [
+  { value: "alphabetical", label: "Name" },
   { value: "lastUsed", label: "Last used" },
-  { value: "alphabetical", label: "Alphabetical" },
 ];
 
-/** Most recently started first. A service that never ran has no place in that order, so it trails. */
+/**
+ * Running services lead, compared by when their current run started. Stopped ones follow,
+ * compared by when their last run ended; a service that never ran trails with neither.
+ */
 function byLastUsed(a: ServiceState, b: ServiceState): number {
-  if (a.startedAt === null || b.startedAt === null) {
-    return a.startedAt === b.startedAt ? 0 : a.startedAt === null ? 1 : -1;
+  const aStarted = a.startedAt;
+  const bStarted = b.startedAt;
+  if (aStarted !== null || bStarted !== null) {
+    if (aStarted === null) {
+      return 1;
+    }
+    return bStarted === null ? -1 : bStarted - aStarted;
   }
-  return b.startedAt - a.startedAt;
+  const aStopped = a.stoppedAt;
+  const bStopped = b.stoppedAt;
+  if (aStopped !== null || bStopped !== null) {
+    if (aStopped === null) {
+      return 1;
+    }
+    return bStopped === null ? -1 : bStopped - aStopped;
+  }
+  return 0;
 }
 
 function sortServices(services: ServiceState[], mode: SortMode): ServiceState[] {
@@ -33,7 +49,7 @@ function sortServices(services: ServiceState[], mode: SortMode): ServiceState[] 
 export function DashboardPage() {
   const rc = useRemoteControlContext();
   const navigate = useNavigate();
-  const [sortMode, setSortMode] = useState<SortMode>("lastUsed");
+  const [sortMode, setSortMode] = useState<SortMode>("alphabetical");
   const running = rc.services.filter((service) => service.status !== "stopped").length;
   const visible = useMemo(() => sortServices(rc.services, sortMode), [rc.services, sortMode]);
 
@@ -44,8 +60,7 @@ export function DashboardPage() {
         counters={rc.stale ? undefined : <Counter tone="ok">{running} active</Counter>}
         actions={
           <>
-            <label className={styles.sortControl}>
-              <span className={styles.sortLabel}>sort</span>
+            <span className={styles.sortControl}>
               <span className={styles.sortGlyph} aria-hidden="true">
                 <SortIcon />
               </span>
@@ -62,7 +77,7 @@ export function DashboardPage() {
                   </option>
                 ))}
               </select>
-            </label>
+            </span>
             {rc.can("services:control") && !rc.stale ? (
               <Button size="sm" glyph={<PlusIcon />} onClick={() => navigate("/services/new")}>
                 <span className={styles.actionLabel}>add service</span>

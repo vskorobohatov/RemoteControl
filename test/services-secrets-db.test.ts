@@ -8,6 +8,7 @@ import { runMigrations } from "../src/db/migrations.js";
 import { EventBus } from "../src/lib/bus.js";
 import { FieldSecretStore } from "../src/services/keystore.js";
 import { FieldValueStore } from "../src/services/valuestore.js";
+import { ServiceStopStore } from "../src/services/stopstore.js";
 import { ServiceManager } from "../src/services/manager.js";
 import { UnexpectedFieldValueError } from "../src/services/errors.js";
 import type { AppConfig } from "../src/config.js";
@@ -39,10 +40,10 @@ function tempDatabase(): TempDatabase {
   };
 }
 
-function prepared(): TempDatabase & { secrets: FieldSecretStore; values: FieldValueStore } {
+function prepared(): TempDatabase & { secrets: FieldSecretStore; values: FieldValueStore; stops: ServiceStopStore } {
   const temp = tempDatabase();
   runMigrations(temp.db);
-  return { ...temp, secrets: new FieldSecretStore(temp.db), values: new FieldValueStore(temp.db) };
+  return { ...temp, secrets: new FieldSecretStore(temp.db), values: new FieldValueStore(temp.db), stops: new ServiceStopStore(temp.db) };
 }
 
 describe("FieldSecretStore", () => {
@@ -185,6 +186,7 @@ describe("FieldSecretStore", () => {
       runMigrations(temp.db);
       temp.db.exec("DROP TABLE service_field_secrets;");
       temp.db.exec("DROP TABLE service_field_values;");
+      temp.db.exec("DROP TABLE service_stop_times;");
       temp.db.exec(`
         CREATE TABLE service_keys (
           service_id  TEXT  PRIMARY KEY,
@@ -194,7 +196,7 @@ describe("FieldSecretStore", () => {
         );
         INSERT INTO service_keys VALUES ('my-service', 'MY_SERVICE_API_KEY', 'legacy-key', 1_000);
       `);
-      /* Pretend migrations 3 and 4 never ran, so runMigrations applies them again. */
+      /* Pretend migrations 3 to 5 never ran, so runMigrations applies them again. */
       temp.db.exec("DELETE FROM schema_migrations WHERE id >= 3;");
       runMigrations(temp.db);
       assert.deepEqual(new FieldSecretStore(temp.db).get("my-service", "api_key"), {
@@ -262,7 +264,7 @@ describe("ServiceManager.setOptions", () => {
   it("keeps the chosen values of the declared fields without starting anything", () => {
     const temp = prepared();
     try {
-      const services = new ServiceManager(managerConfig(path.dirname(temp.file), temp.file, [serviceConfig]), new EventBus(), temp.secrets, temp.values);
+      const services = new ServiceManager(managerConfig(path.dirname(temp.file), temp.file, [serviceConfig]), new EventBus(), temp.secrets, temp.values, temp.stops);
       const result = services.setOptions("my-service", { model: "coder-iq1" });
       assert.equal(result.message, "options saved");
       assert.deepEqual(result.service.values, { model: "coder-iq1" });
@@ -278,7 +280,7 @@ describe("ServiceManager.setOptions", () => {
   it("refuses a value for a field the service does not declare", () => {
     const temp = prepared();
     try {
-      const services = new ServiceManager(managerConfig(path.dirname(temp.file), temp.file, [serviceConfig]), new EventBus(), temp.secrets, temp.values);
+      const services = new ServiceManager(managerConfig(path.dirname(temp.file), temp.file, [serviceConfig]), new EventBus(), temp.secrets, temp.values, temp.stops);
       assert.throws(() => services.setOptions("my-service", { nope: "x" }), UnexpectedFieldValueError);
       assert.deepEqual(services.get("my-service")?.values, {});
     } finally {

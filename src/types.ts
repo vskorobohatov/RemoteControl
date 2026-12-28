@@ -94,6 +94,8 @@ export interface ServiceState {
   managedBy: ServiceManagedBy;
   pid: number | null;
   startedAt: number | null;
+  /** When the most recent run ended. Outlives the stop and the server restart; null when it never ran. */
+  stoppedAt: number | null;
   uptimeSeconds: number | null;
   lastExitCode: number | null;
   lastError: string | null;

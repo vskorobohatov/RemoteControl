@@ -13,7 +13,7 @@
   align-items: center;
 }
 
-/* The glyph stands in for the word on narrow screens, where the control is a bare box. */
+/* The glyph stands in for the label on narrow screens, where the control is a bare box. */
 .sortGlyph {
   position: absolute;
   left: space(2);
@@ -27,14 +27,10 @@
   }
 }
 
-.sortLabel {
-  @include caps(wide);
-  font-size: font-size(xs);
-  color: var(--text-faint);
-}
-
 .sortSelect {
   @include control-size(sm);
+  /* The chevron sits at the right edge; this keeps the option text out from under it. */
+  padding-right: space(5);
   appearance: none;
   border: 1px solid var(--border-default);
   border-radius: radius(sm);
@@ -61,12 +57,8 @@
   }
 }
 
-/* The words go and the glyph takes their place: the box stays a control, not a label. */
+/* The glyph takes the gone label's place: the box stays a control, not a label. */
 @include respond-to(narrow) {
-  .sortLabel {
-    @include visually-hidden;
-  }
-
   .sortGlyph {
     display: inline-flex;
   }

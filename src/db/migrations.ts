@@ -78,6 +78,16 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    id: 5,
+    name: "service-stop-times",
+    sql: `
+      CREATE TABLE service_stop_times (
+        service_id TEXT  PRIMARY KEY,
+        stopped_at INTEGER NOT NULL
+      );
+    `,
+  },
 ];
 
 /** Applies every pending migration, each in its own transaction. Safe to call on every start. */
