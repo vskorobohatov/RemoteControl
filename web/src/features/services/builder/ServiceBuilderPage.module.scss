@@ -60,10 +60,11 @@
   max-width: 220px;
 }
 
-/* One choice of a select field on a row: value, label, args, remove. */
+/* One choice of a select field on a row: value, label, args, remove.
+   First two columns match the .grid above (minmax(220px, 1fr)) so inputs align vertically. */
 .optionRow {
   display: grid;
-  grid-template-columns: minmax(100px, 1fr) minmax(120px, 1.5fr) minmax(150px, 2fr) auto;
+  grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr) minmax(220px, 2fr) auto;
   align-items: flex-end;
   gap: space(2);
 }
@@ -82,7 +83,7 @@
 
 .argRow {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: space(2);
   min-width: 180px;
   flex: 1 1 auto;
@@ -126,6 +127,12 @@
   padding-left: space(3);
   font-size: font-size(sm);
   color: var(--text-dim);
+}
+
+@include respond-to(tablet) {
+  .optionRow {
+    grid-template-columns: 1fr 1fr auto;
+  }
 }
 
 @include respond-to(narrow) {
