@@ -63,26 +63,29 @@
 /* One choice of a select field on a row: value, label, args, remove. */
 .optionRow {
   display: grid;
-  grid-template-columns: minmax(90px, 1fr) minmax(90px, 1fr) minmax(120px, 2fr) auto;
+  grid-template-columns: minmax(100px, 1fr) minmax(120px, 1.5fr) minmax(150px, 2fr) auto;
   align-items: flex-end;
   gap: space(2);
 }
 
 .args {
   display: flex;
-  flex-direction: column;
-  gap: space(1);
+  flex-wrap: wrap;
+  gap: space(2);
 }
 
 .argsLabel {
+  width: 100%;
   font-size: font-size(sm);
   color: var(--text-dim);
 }
 
 .argRow {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: space(2);
+  min-width: 180px;
+  flex: 1 1 auto;
 }
 
 .formActions {

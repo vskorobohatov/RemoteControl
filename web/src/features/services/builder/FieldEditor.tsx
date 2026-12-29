@@ -151,7 +151,7 @@ function SelectEditor({ field, onChange }: { field: DraftField; onChange: (field
           />
           <Button
             variant="icon"
-            size="md"
+            size="sm"
             glyph={<TrashIcon />}
             aria-label="remove choice"
             onClick={() => onChange({ ...field, options: options.filter((_, at) => at !== index) })}
@@ -193,7 +193,7 @@ export function ArgsEditor({ label, args, onChange }: { label: string; args: str
           />
           <Button
             variant="icon"
-            size="md"
+            size="sm"
             glyph={<TrashIcon />}
             aria-label={`remove ${label}`}
             onClick={() => onChange(args.filter((_, at) => at !== index))}
