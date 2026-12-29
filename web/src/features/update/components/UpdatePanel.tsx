@@ -52,7 +52,7 @@ export function UpdatePanel({ update, animate }: { update: UpdateController; ani
 
       <div className={styles.versions}>
         <span className={styles.current}>v{status?.currentVersion ?? "—"}</span>
-        {target !== null ? (
+        {target !== null && target.version !== status?.currentVersion ? (
           <>
             <span className={styles.arrow} aria-hidden="true">
               →

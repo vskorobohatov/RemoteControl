@@ -188,6 +188,8 @@ export class UpdateService {
 
     const releases = await listReleaseRefs(this.config.rootDir, this.config.update.remote, this.pattern);
     const currentVersion = parseVersion(started.currentVersion) ?? FALLBACK_VERSION;
+    /* Filter out any release whose version equals the running version - a stale status
+       or a re-pushed branch at the same version should never appear as an update. */
     const target = releases.find((release) => compareVersions(release.version, currentVersion) > 0) ?? null;
     const withReleases = {
       ...withGit,
