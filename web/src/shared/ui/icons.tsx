@@ -90,6 +90,24 @@ export function CollapseIcon() {
   );
 }
 
+/** An arrow leaving toward a line below: the definition going out as a file. */
+export function DownloadIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M12 4v11m-5-4l5 5 5-5M5 20h14" />
+    </svg>
+  );
+}
+
+/** An arrow rising toward a line above: the definition arriving from a file. */
+export function UploadIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M12 20V9m-5 4l5-5 5 5M5 4h14" />
+    </svg>
+  );
+}
+
 /** Lines of falling length: the list is ordered, and the order is what this control changes. */
 export function SortIcon() {
   return (

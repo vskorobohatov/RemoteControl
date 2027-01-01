@@ -16,6 +16,15 @@ const SORT_OPTIONS: readonly { value: SortMode; label: string }[] = [
   { value: "lastUsed", label: "Last used" },
 ];
 
+/* The chosen order outlives the page like the session token does; a fresh browser gets the
+   default, "last used". */
+const SORT_STORAGE_KEY = "remotecontrol.sortMode";
+
+function loadSortMode(): SortMode {
+  const stored = window.localStorage.getItem(SORT_STORAGE_KEY);
+  return stored === "lastUsed" || stored === "alphabetical" ? stored : "lastUsed";
+}
+
 /**
  * Running services lead, compared by when their current run started. Stopped ones follow,
  * compared by when their last run ended; a service that never ran trails with neither.
@@ -49,7 +58,7 @@ function sortServices(services: ServiceState[], mode: SortMode): ServiceState[] 
 export function DashboardPage() {
   const rc = useRemoteControlContext();
   const navigate = useNavigate();
-  const [sortMode, setSortMode] = useState<SortMode>("alphabetical");
+  const [sortMode, setSortMode] = useState<SortMode>(loadSortMode);
   const running = rc.services.filter((service) => service.status !== "stopped").length;
   const visible = useMemo(() => sortServices(rc.services, sortMode), [rc.services, sortMode]);
 
@@ -67,7 +76,11 @@ export function DashboardPage() {
               <select
                 className={styles.sortSelect}
                 value={sortMode}
-                onChange={(event) => setSortMode(event.target.value as SortMode)}
+                onChange={(event) => {
+                  const mode = event.target.value as SortMode;
+                  setSortMode(mode);
+                  window.localStorage.setItem(SORT_STORAGE_KEY, mode);
+                }}
                 aria-label="Sort services"
                 title="Sort services"
               >

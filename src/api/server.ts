@@ -8,6 +8,7 @@ import Fastify, {
   type FastifyRequest,
 } from "fastify";
 import fastifyStatic from "@fastify/static";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { z } from "zod";
 import {
   API_TOKEN_USER,
@@ -18,7 +19,7 @@ import {
 } from "../auth/middleware.js";
 import { permissionsOf } from "../auth/permissions.js";
 import type { AppConfig } from "../config.js";
-import { ConfigError, parseServiceDraft } from "../config.js";
+import { ConfigError, parseServiceDraft, serviceDefinitionToYaml } from "../config.js";
 import type { EventBus } from "../lib/bus.js";
 import type { MetricsStore } from "../metrics/store.js";
 import type { HostControl } from "../host/power.js";
@@ -102,6 +103,9 @@ const secretBodySchema = z.object({
   fieldKey: z.string().min(1).max(32).regex(/^[a-z0-9_]+$/, "field key must be lowercase letters, digits or underscores"),
   value: z.string().max(4096),
 });
+
+/* An imported config file: one definition, capped well under the server's body limit. */
+const importBodySchema = z.object({ yaml: z.string().min(1).max(32 * 1024) });
 
 const roleSchema = z.enum(["admin", "manager", "guest"]);
 const loginSchema = z
@@ -375,6 +379,48 @@ export async function createServer(context: AppContext): Promise<FastifyInstance
         throw new ServiceRunningError(id);
       }
       return await createDefinition(id, request.body ?? {});
+    },
+  );
+
+  /* The stored YAML of a builder-owned service as text, in the shape the file on disk holds,
+     so a definition can be carried to another host. A hand-written service has no such file. */
+  app.get<{ Params: { id: string } }>(
+    "/api/services/definition/:id/export",
+    { preHandler: requirePermission("services:view") },
+    async (request) => {
+      const raw = context.registry.read(request.params.id);
+      return { yaml: stringifyYaml({ services: [serviceDefinitionToYaml(raw)] }) };
+    },
+  );
+
+  /* A YAML file parsed and checked with the very schema boot uses; nothing is written here,
+     the builder form takes the definition from this answer. */
+  app.post(
+    "/api/services/import",
+    { preHandler: requirePermission("services:control") },
+    async (request, reply) => {
+      const parsed = importBodySchema.safeParse(request.body ?? {});
+      if (!parsed.success) {
+        return badRequest(reply, parsed.error);
+      }
+      let document: unknown;
+      try {
+        document = parseYaml(parsed.data.yaml);
+      } catch {
+        throw new ConfigError("the file is not valid YAML");
+      }
+      const definitions = Array.isArray(document)
+        ? document
+        : document !== null && typeof document === "object" && Array.isArray((document as { services?: unknown }).services)
+          ? (document as { services: unknown[] }).services
+          : [document];
+      if (definitions.length === 0) {
+        throw new ConfigError("the file holds no service definition");
+      }
+      if (definitions.length > 1) {
+        throw new ConfigError("the file holds several definitions; import one at a time");
+      }
+      return { service: parseServiceDraft(definitions[0]) };
     },
   );
 

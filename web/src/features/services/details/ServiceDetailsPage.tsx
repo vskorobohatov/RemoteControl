@@ -11,12 +11,13 @@ import { PowerToggle } from "@shared/ui/PowerToggle";
 import { StatusPill } from "@shared/ui/Status";
 import { LogViewer } from "@shared/ui/LogViewer";
 import { PasswordInput } from "@shared/ui/TextInput";
-import { ArrowLeftIcon, CheckIcon, CopyIcon, EditIcon } from "@shared/ui/icons";
+import { ArrowLeftIcon, CheckIcon, CopyIcon, DownloadIcon, EditIcon } from "@shared/ui/icons";
 import { useCopyFlash } from "@shared/hooks/useCopyFlash";
 import { useLogFeed } from "@shared/hooks/useLogFeed";
 import { formatUptime } from "@shared/lib/format";
 import { PageColumn, PageGrid } from "@app/layouts/PageLayout";
 import { useRemoteControlContext } from "@app/providers/RemoteControlContext";
+import { exportDefinition } from "../builder/api";
 import { fetchLog } from "../api";
 import { FieldControl, initialFieldValue } from "../components/FieldControl";
 import { STATUS_TONE, TRANSITIONAL } from "../status";
@@ -98,6 +99,10 @@ export function ServiceDetailsPage() {
 
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [secretDraft, setSecretDraft] = useState<Record<string, string>>({});
+  const [exporting, setExporting] = useState(false);
+  /* The button keeps its check until the next attempt or an error, so no timer has to be cleaned up. */
+  const [exported, setExported] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   useEffect(() => {
     if (service === null) {
       return;
@@ -147,6 +152,27 @@ export function ServiceDetailsPage() {
   const transitional = TRANSITIONAL.has(service.status);
   const running = service.status !== "stopped";
   const canControl = rc.can("services:control");
+
+  /* The definition leaves as a file named after the service; the object URL is revoked at once. */
+  const exportConfigFile = async (): Promise<void> => {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const { yaml } = await exportDefinition(service.id);
+      const url = URL.createObjectURL(new Blob([yaml], { type: "text/yaml;charset=utf-8" }));
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${service.id}.yaml`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setExported(true);
+    } catch (error: unknown) {
+      setExported(false);
+      setExportError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const startValues = (): Record<string, string> => {
     const values: Record<string, string> = {};
@@ -207,6 +233,19 @@ export function ServiceDetailsPage() {
             <Button size="sm" glyph={<ArrowLeftIcon />} onClick={() => navigate("/")}>
               dashboard
             </Button>
+            {service.editable ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                glyph={exported ? <CheckIcon /> : <DownloadIcon />}
+                loading={exporting}
+                active={exported}
+                onClick={() => void exportConfigFile()}
+                title={exported ? "exported again just now" : "download this service's definition as a YAML file"}
+              >
+                export
+              </Button>
+            ) : null}
             {canControl && service.editable ? (
               <Button
                 size="sm"
@@ -222,6 +261,7 @@ export function ServiceDetailsPage() {
           </>
         }
       >
+        {exportError !== null ? <Message tone="danger">{exportError}</Message> : null}
         <Card accent={tone ?? undefined}>
           <header className={styles.head}>
             <div className={styles.identity}>

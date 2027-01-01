@@ -93,6 +93,28 @@
   padding: space(2) 0;
 }
 
+/* The import row: the words on the left, the picker button on the right. */
+.importRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: space(2);
+  flex-wrap: wrap;
+}
+
+.importText {
+  display: flex;
+  flex-direction: column;
+  gap: space(1);
+  min-width: 220px;
+  flex: 1 1 auto;
+}
+
+/* The picker itself is never drawn; the button above opens it. */
+.fileInput {
+  display: none;
+}
+
 /* The sticky preview: the command this draft would run. */
 .preview {
   display: flex;

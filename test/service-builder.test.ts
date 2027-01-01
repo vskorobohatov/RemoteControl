@@ -303,6 +303,75 @@ describe("service builder api", () => {
       assert.equal(draft.statusCode, 403);
       const write = await request(f.app, "PUT", "/api/services/definition/new-service", guest, DRAFT);
       assert.equal(write.statusCode, 403);
+      const imported = await request(f.app, "POST", "/api/services/import", guest, { yaml: "id: guest-service\nname: Guest\nstart:\n  command: /opt/guest/start.sh\n" });
+      assert.equal(imported.statusCode, 403);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it("exports a stored definition as YAML and imports it back", async () => {
+    const f = await builderFixture();
+    try {
+      await request(f.app, "PUT", "/api/services/definition/new-service", f.admin, DRAFT);
+
+      const exported = await request(f.app, "GET", "/api/services/definition/new-service/export", f.admin);
+      assert.equal(exported.statusCode, 200, exported.body);
+      const yaml = (exported.json() as { yaml: string }).yaml;
+      assert.match(yaml, /id: new-service/);
+      assert.match(yaml, /command: \/opt\/new\/start\.sh/);
+
+      /* The exported file shape - services: [ ... ] - imports back as-is. */
+      const imported = await request(f.app, "POST", "/api/services/import", f.admin, { yaml });
+      assert.equal(imported.statusCode, 200, imported.body);
+      const service = imported.json().service;
+      assert.equal(service.id, "new-service");
+      assert.equal(service.name, "New Service");
+      assert.equal(service.start.command, "/opt/new/start.sh");
+
+      /* A bare single definition, without the services: wrapper, imports too. */
+      const single = yaml.replace(/^services:\n/, "");
+      const bare = await request(f.app, "POST", "/api/services/import", f.admin, { yaml: single });
+      assert.equal(bare.statusCode, 200, bare.body);
+      assert.equal(bare.json().service.id, "new-service");
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it("refuses exporting a service from the hand-written services file", async () => {
+    const f = await builderFixture();
+    try {
+      const refused = await request(f.app, "GET", "/api/services/definition/legacy-one/export", f.admin);
+      assert.equal(refused.statusCode, 409);
+    } finally {
+      await f.cleanup();
+    }
+  });
+
+  it("refuses an import that is not one valid definition", async () => {
+    const f = await builderFixture();
+    try {
+      const notYaml = await request(f.app, "POST", "/api/services/import", f.admin, { yaml: "id: [unclosed" });
+      assert.equal(notYaml.statusCode, 400);
+
+      const notAService = await request(f.app, "POST", "/api/services/import", f.admin, { yaml: "hello: world\n" });
+      assert.equal(notAService.statusCode, 400);
+
+      const several = await request(f.app, "POST", "/api/services/import", f.admin, {
+        yaml: `services:
+  - id: first-one
+    name: First
+    start:
+      command: /opt/first/start.sh
+  - id: second-one
+    name: Second
+    start:
+      command: /opt/second/start.sh
+`,
+      });
+      assert.equal(several.statusCode, 400);
+      assert.match(several.json().error, /one at a time/);
     } finally {
       await f.cleanup();
     }
