@@ -5,7 +5,6 @@ import {
   hwmonDirsForDevice,
   listGpuCardDevices,
   readGpuProductName,
-  readHwmonFrequencies,
   readHwmonName,
   readHwmonPower,
   readHwmonTemperatures,
@@ -26,7 +25,6 @@ const emptyMetrics = (): GpuMetrics => ({
   vramUsedBytes: null,
   temperaturesC: {},
   powerWatts: null,
-  clocksMHz: {},
 });
 
 const asNumber = (value: unknown): number | null => {
@@ -123,7 +121,6 @@ export class GpuSampler {
       vramUsedBytes,
       temperaturesC: hwmonDir === null ? {} : readHwmonTemperatures(hwmonDir),
       powerWatts: hwmonDir === null ? null : readHwmonPower(hwmonDir),
-      clocksMHz: hwmonDir === null ? {} : readHwmonFrequencies(hwmonDir),
     };
   }
 

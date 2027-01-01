@@ -35,7 +35,6 @@ export interface GpuMetrics {
   vramUsedBytes: number | null;
   temperaturesC: Record<string, number>;
   powerWatts: number | null;
-  clocksMHz: Record<string, number>;
 }
 
 export interface MetricsSnapshot {

@@ -90,25 +90,6 @@ export function readHwmonPower(dir: string): number | null {
   return null;
 }
 
-/** Clock frequencies in MHz, keyed by the hwmon label (sclk, mclk, ...). */
-export function readHwmonFrequencies(dir: string): Record<string, number> {
-  const result: Record<string, number> = {};
-  for (const entry of listEntries(dir)) {
-    const match = entry.match(/^freq(\d+)_input$/);
-    if (!match) {
-      continue;
-    }
-    const value = readSysfsNumber(path.join(dir, entry));
-    if (value === null) {
-      continue;
-    }
-    const index = match[1]!;
-    const label = readSysfsText(path.join(dir, `freq${index}_label`)) ?? `freq${index}`;
-    result[label] = Math.round(value / 1_000_000);
-  }
-  return result;
-}
-
 export function readHwmonName(dir: string): string | null {
   return readSysfsText(path.join(dir, "name"));
 }

@@ -1,6 +1,6 @@
 import { EmptyState } from "@shared/ui/Actions";
 import { classnames } from "@shared/ui/controls";
-import { Facts } from "@shared/ui/Facts";
+import { Facts, type Fact } from "@shared/ui/Facts";
 import { Panel, PanelHeader } from "@shared/ui/Panel";
 import { formatBytes, formatClock, formatLoad, formatNumber, formatPercent } from "@shared/lib/format";
 import { CoreBars } from "./CoreBars";
@@ -64,8 +64,7 @@ export function MetricsPanel({ series, layout = "stack", animate }: MetricsPanel
             <Facts
               items={[
                 { label: "power", value: gpu.powerWatts === null ? "—" : `${formatNumber(gpu.powerWatts, 1)} W` },
-                { label: "junction", value: formatTemperature(gpu.temperaturesC) },
-                { label: "clocks", value: formatClocks(gpu.clocksMHz) },
+                ...temperatureFacts(gpu.temperaturesC),
               ]}
             />
           </>
@@ -88,19 +87,23 @@ function Readout({ value, unit, tone }: { value: string; unit: string; tone: "pr
   );
 }
 
-function formatTemperature(temps: Record<string, number>): string {
+/** One fact per hwmon sensor (edge, junction, mem, ...), in driver order. */
+function temperatureFacts(temps: Record<string, number>): Fact[] {
   const entries = Object.entries(temps);
   if (entries.length === 0) {
-    return "—";
+    return [{ label: "temps", value: "—" }];
   }
-  const hottest = entries.reduce((best, current) => (current[1] > best[1] ? current : best));
-  return `${hottest[1].toFixed(0)} °C (${hottest[0]})`;
+  return entries.map(([label, value]) => ({
+    label: shortTempLabel(label),
+    value: `${value.toFixed(1)} °C`,
+  }));
 }
 
-function formatClocks(clocks: Record<string, number>): string {
-  const entries = Object.entries(clocks);
-  if (entries.length === 0) {
-    return "—";
-  }
-  return entries.map(([key, value]) => `${key} ${value} MHz`).join(" · ");
+/** rocm-smi reports verbose keys like "GPU Junction Temperature (°C)"; hwmon labels are already short. */
+function shortTempLabel(label: string): string {
+  return label
+    .replace(/^GPU\s+/i, "")
+    .replace(/\s*\(°C\)$/i, "")
+    .trim()
+    .toLowerCase();
 }
