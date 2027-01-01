@@ -1,8 +1,7 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 const HWMON_ROOT = "/sys/class/hwmon";
-const DRM_ROOT = "/sys/class/drm";
 
 export function readSysfsText(filePath: string): string | null {
   try {
@@ -92,25 +91,6 @@ export function readHwmonPower(dir: string): number | null {
 
 export function readHwmonName(dir: string): string | null {
   return readSysfsText(path.join(dir, "name"));
-}
-
-/** DRM card device directories that expose AMD VRAM sysfs nodes. */
-export function listGpuCardDevices(): string[] {
-  const cards: string[] = [];
-  for (const entry of listEntries(DRM_ROOT)) {
-    if (!/^card\d+$/.test(entry)) {
-      continue;
-    }
-    const deviceDir = path.join(DRM_ROOT, entry, "device");
-    if (existsSync(path.join(deviceDir, "mem_info_vram_total"))) {
-      cards.push(deviceDir);
-    }
-  }
-  return cards.sort();
-}
-
-export function readPciDeviceId(deviceDir: string): string | null {
-  return readSysfsText(path.join(deviceDir, "device"));
 }
 
 export function readGpuProductName(deviceDir: string): string | null {

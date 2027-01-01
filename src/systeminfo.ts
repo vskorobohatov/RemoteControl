@@ -9,7 +9,7 @@ export async function collectSystemInfo(
   appVersion: string,
   startedAt: number,
 ): Promise<SystemInfo> {
-  const gpu = gpuSampler.readSysfs() ?? (await gpuSampler.readRocmSmi());
+  const gpu = await gpuSampler.readIdentity();
 
   return {
     hostname: os.hostname(),

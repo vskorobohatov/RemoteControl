@@ -28,7 +28,9 @@ export interface MemoryMetrics {
 
 export interface GpuMetrics {
   present: boolean;
-  source: "sysfs" | "rocm-smi" | "none";
+  source: "sysfs" | "rocm-smi" | "nvidia-smi" | "none";
+  /** Vendor of the card these metrics came from; null when no card was detected. */
+  vendor: "amd" | "nvidia" | null;
   model: string | null;
   busyPercent: number | null;
   vramTotalBytes: number | null;

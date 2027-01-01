@@ -2,23 +2,46 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import {
+  classifyCard,
+  detectGpuCards,
+  pickPrimaryCard,
+  readCardInfo,
+  type GpuCardInfo,
+  type GpuVendor,
+} from "../lib/gpuVendor.js";
+import {
   hwmonDirsForDevice,
-  listGpuCardDevices,
   readGpuProductName,
   readHwmonName,
   readHwmonPower,
   readHwmonTemperatures,
-  readPciDeviceId,
   readSysfsNumber,
+  readSysfsText,
 } from "../lib/sysfs.js";
 import type { GpuConfig } from "../config.js";
 import type { GpuMetrics } from "../types.js";
 
 const ROCM_SMI_ARGS = ["--json", "--showuse", "--showmeminfo", "vram", "--showtemp", "--showpower"];
 
+/**
+ * nvidia-smi has no JSON mode; CSV without units is its machine-readable form.
+ * Field order: name, utilization %, VRAM used MiB, VRAM total MiB, temperature °C, power W.
+ */
+const NVIDIA_SMI_QUERY = "name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw";
+const NVIDIA_SMI_ARGS = ["--query-gpu", NVIDIA_SMI_QUERY, "--format=csv,noheader,nounits"];
+
+/** hwmon directory names the kernel gives each vendor's sensor group; "" never matches. */
+const HWMON_NAMES: Record<GpuVendor, string> = {
+  amd: "amdgpu",
+  nvidia: "nvidia",
+  intel: "intel",
+  unknown: "",
+};
+
 const emptyMetrics = (): GpuMetrics => ({
   present: false,
   source: "none",
+  vendor: null,
   model: null,
   busyPercent: null,
   vramTotalBytes: null,
@@ -32,9 +55,9 @@ const asNumber = (value: unknown): number | null => {
   return typeof parsed === "number" && Number.isFinite(parsed) ? parsed : null;
 };
 
-function runRocmSmi(): Promise<string> {
+function runTool(command: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile("rocm-smi", ROCM_SMI_ARGS, { timeout: 10_000 }, (error, stdout) => {
+    execFile(command, args, { timeout: 10_000 }, (error, stdout) => {
       if (error) {
         reject(error);
         return;
@@ -44,65 +67,133 @@ function runRocmSmi(): Promise<string> {
   });
 }
 
+/** smi tools report "[Not Supported]" or "N/A" for fields a card cannot provide. */
+const smiField = (value: string | undefined): number | null => {
+  if (value === undefined) {
+    return null;
+  }
+  const trimmed = value.trim();
+  if (trimmed === "[Not Supported]" || trimmed === "N/A") {
+    return null;
+  }
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+/**
+ * Parses one `nvidia-smi --format=csv,noheader,nounits` row. Memory arrives in MiB,
+ * temperature in °C, power in watts. With several cards the first row wins - detection
+ * already narrowed the machine to one card.
+ */
+export function parseNvidiaSmiOutput(output: string): GpuMetrics | null {
+  const row = output
+    .split("\n")
+    .map((line) => line.trim())
+    .find((line) => line.length > 0);
+  if (row === undefined) {
+    return null;
+  }
+  const fields = row.split(",").map((field) => field.trim());
+  if (fields.length < 6) {
+    return null;
+  }
+
+  const busyPercent = smiField(fields[1]);
+  const vramUsedMiB = smiField(fields[2]);
+  const vramTotalMiB = smiField(fields[3]);
+  if (busyPercent === null && vramTotalMiB === null) {
+    return null;
+  }
+
+  const metrics = emptyMetrics();
+  const name = fields[0]!;
+  metrics.present = true;
+  metrics.source = "nvidia-smi";
+  metrics.vendor = "nvidia";
+  metrics.model = name === "[Not Supported]" || name === "N/A" ? null : name;
+  metrics.busyPercent = busyPercent;
+  metrics.vramUsedBytes = vramUsedMiB === null ? null : vramUsedMiB * 1_048_576;
+  metrics.vramTotalBytes = vramTotalMiB === null ? null : vramTotalMiB * 1_048_576;
+  const temperature = smiField(fields[4]);
+  if (temperature !== null) {
+    metrics.temperaturesC["core"] = temperature;
+  }
+  metrics.powerWatts = smiField(fields[5]);
+  return metrics;
+}
+
 export class GpuSampler {
-  private deviceDir: string | null | undefined;
+  private card: GpuCardInfo | null | undefined;
   private hwmonDir: string | null | undefined;
   private model: string | null | undefined;
 
   constructor(private readonly config: GpuConfig) {}
 
-  private resolveDevice(): string | null {
-    if (this.deviceDir !== undefined) {
-      return this.deviceDir;
+  /** Vendor of the primary card, detected once from the DRM device tree. */
+  vendor(): GpuVendor | null {
+    const card = this.resolveCard();
+    return card === null ? null : classifyCard(card);
+  }
+
+  private resolveCard(): GpuCardInfo | null {
+    if (this.card !== undefined) {
+      return this.card;
     }
 
-    let candidates: string[] = [];
+    let card: GpuCardInfo | null = null;
     if (this.config.cardPath !== "") {
       const configured = this.config.cardPath.endsWith("/device")
         ? this.config.cardPath
         : path.join(this.config.cardPath, "device");
-      if (existsSync(path.join(configured, "mem_info_vram_total"))) {
-        candidates = [configured];
+      if (this.isUsableCardDir(configured)) {
+        card = readCardInfo(configured);
       }
     } else {
-      candidates = listGpuCardDevices();
-    }
-
-    if (this.config.expectPciDevice !== null) {
-      const matching = candidates.filter((dir) => readPciDeviceId(dir) === this.config.expectPciDevice);
-      if (matching.length > 0) {
-        candidates = matching;
+      let candidates = detectGpuCards();
+      if (this.config.expectPciDevice !== null) {
+        const matching = candidates.filter((candidate) => candidate.pciDeviceId === this.config.expectPciDevice);
+        if (matching.length > 0) {
+          candidates = matching;
+        }
       }
+      card = pickPrimaryCard(candidates);
     }
 
-    this.deviceDir = candidates[0] ?? null;
-    this.hwmonDir =
-      this.deviceDir === null
-        ? null
-        : (hwmonDirsForDevice(this.deviceDir).find((dir) => readHwmonName(dir) === "amdgpu") ??
-          hwmonDirsForDevice(this.deviceDir)[0] ??
-          null);
-    this.model = this.describeDevice(this.deviceDir);
-    return this.deviceDir;
+    this.card = card;
+    this.hwmonDir = card === null ? null : this.resolveHwmon(card);
+    this.model = card === null ? null : this.describeDevice(card);
+    return card;
   }
 
-  private describeDevice(deviceDir: string | null): string | null {
-    if (deviceDir === null) {
-      return null;
-    }
-    const productName = readGpuProductName(deviceDir);
+  /** A configured directory counts when it exposes VRAM nodes or a readable PCI identity. */
+  private isUsableCardDir(deviceDir: string): boolean {
+    return (
+      existsSync(path.join(deviceDir, "mem_info_vram_total")) ||
+      readSysfsText(path.join(deviceDir, "device")) !== null
+    );
+  }
+
+  private resolveHwmon(card: GpuCardInfo): string | null {
+    const dirs = hwmonDirsForDevice(card.deviceDir);
+    const wanted = HWMON_NAMES[classifyCard(card)];
+    return dirs.find((dir) => readHwmonName(dir) === wanted) ?? dirs[0] ?? null;
+  }
+
+  private describeDevice(card: GpuCardInfo): string | null {
+    const productName = readGpuProductName(card.deviceDir);
     if (productName !== null) {
       return productName;
     }
-    const pciId = readPciDeviceId(deviceDir);
-    return pciId === null ? "unknown GPU" : `GPU ${pciId}`;
+    return card.pciDeviceId === null ? "unknown GPU" : `GPU ${card.pciDeviceId}`;
   }
 
+  /** The VRAM sysfs nodes exist for amdgpu only; other vendors degrade to their smi tool. */
   readSysfs(): GpuMetrics | null {
-    const deviceDir = this.resolveDevice();
-    if (deviceDir === null) {
+    const card = this.resolveCard();
+    if (card === null || classifyCard(card) !== "amd") {
       return null;
     }
+    const deviceDir = card.deviceDir;
 
     const busyPercent = readSysfsNumber(path.join(deviceDir, "gpu_busy_percent"));
     const vramTotalBytes = readSysfsNumber(path.join(deviceDir, "mem_info_vram_total"));
@@ -115,6 +206,7 @@ export class GpuSampler {
     return {
       present: true,
       source: "sysfs",
+      vendor: "amd",
       model: this.model ?? null,
       busyPercent,
       vramTotalBytes,
@@ -126,7 +218,7 @@ export class GpuSampler {
 
   async readRocmSmi(): Promise<GpuMetrics | null> {
     try {
-      const output = await runRocmSmi();
+      const output = await runTool("rocm-smi", ROCM_SMI_ARGS);
       const parsed = JSON.parse(output) as Record<string, Record<string, unknown>>;
       const card = Object.values(parsed).find((entry) => typeof entry === "object" && entry !== null);
       if (!card) {
@@ -158,22 +250,53 @@ export class GpuSampler {
 
       metrics.present = true;
       metrics.source = "rocm-smi";
-      metrics.model = this.model ?? this.describeDevice(this.resolveDevice());
+      metrics.vendor = "amd";
+      metrics.model = this.model ?? null;
       return metrics;
     } catch {
       return null;
     }
   }
 
-  async read(useFallback: boolean): Promise<GpuMetrics> {
+  async readNvidiaSmi(): Promise<GpuMetrics | null> {
+    try {
+      const output = await runTool("nvidia-smi", NVIDIA_SMI_ARGS);
+      return parseNvidiaSmiOutput(output);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Startup identity read: sysfs when available, otherwise whichever vendor tool answers. */
+  async readIdentity(): Promise<GpuMetrics> {
     const sysfs = this.readSysfs();
     if (sysfs !== null) {
       return sysfs;
     }
-    if (useFallback && this.config.rocmSmiFallback) {
-      const fromRocm = await this.readRocmSmi();
-      if (fromRocm !== null) {
-        return fromRocm;
+    const vendor = this.vendor();
+    const fromSmi = vendor === "nvidia" ? await this.readNvidiaSmi() : await this.readRocmSmi();
+    return fromSmi ?? emptyMetrics();
+  }
+
+  async read(useFallback: boolean): Promise<GpuMetrics> {
+    const vendor = this.vendor();
+    if (vendor === "amd") {
+      const sysfs = this.readSysfs();
+      if (sysfs !== null) {
+        return sysfs;
+      }
+      if (useFallback && this.config.rocmSmiFallback) {
+        const fromRocm = await this.readRocmSmi();
+        if (fromRocm !== null) {
+          return fromRocm;
+        }
+      }
+      return emptyMetrics();
+    }
+    if (vendor === "nvidia" && useFallback && this.config.nvidiaSmiFallback) {
+      const fromNvidia = await this.readNvidiaSmi();
+      if (fromNvidia !== null) {
+        return fromNvidia;
       }
     }
     return emptyMetrics();

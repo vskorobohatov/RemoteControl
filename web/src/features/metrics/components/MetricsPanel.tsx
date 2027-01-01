@@ -32,9 +32,18 @@ export function MetricsPanel({ series, layout = "stack", animate }: MetricsPanel
   }
 
   const { cpu, memory, gpu } = latest;
+  /* A machine with no GPU metrics shows no GPU panel at all - CPU-only work gets a
+     clean two-panel layout instead of an empty card. */
+  const showGpu = gpu.present;
 
   return (
-    <div className={classnames(styles.stack, layout === "grid" && styles.stackGrid)}>
+    <div
+      className={classnames(
+        styles.stack,
+        layout === "grid" && styles.stackGrid,
+        layout === "grid" && !showGpu && styles.stackGridNoGpu,
+      )}
+    >
       <Panel animate={animate}>
         <PanelHeader title="CPU" meta={formatClock(latest.t)} />
         <Readout value={formatPercent(cpu.totalPercent)} unit="total load" tone="primary" />
@@ -54,24 +63,20 @@ export function MetricsPanel({ series, layout = "stack", animate }: MetricsPanel
         <Gauge label="Swap" used={memory.swapUsedBytes} total={memory.swapTotalBytes} format={formatBytes} />
       </Panel>
 
-      <Panel animate={animate}>
-        <PanelHeader title="GPU" meta={gpu.model ?? gpu.source} />
-        {gpu.present ? (
-          <>
-            <Readout value={formatPercent(gpu.busyPercent)} unit="busy" tone="accent" />
-            <Sparkline values={gpuSeries} ceiling={100} tone="accent" />
-            <Gauge label="VRAM" used={gpu.vramUsedBytes} total={gpu.vramTotalBytes} format={formatBytes} />
-            <Facts
-              items={[
-                { label: "power", value: gpu.powerWatts === null ? "—" : `${formatNumber(gpu.powerWatts, 1)} W` },
-                ...temperatureFacts(gpu.temperaturesC),
-              ]}
-            />
-          </>
-        ) : (
-          <EmptyState variant="inline">no GPU source detected (sysfs / rocm-smi unavailable)</EmptyState>
-        )}
-      </Panel>
+      {showGpu && (
+        <Panel animate={animate}>
+          <PanelHeader title="GPU" meta={gpu.model ?? gpu.source} />
+          <Readout value={formatPercent(gpu.busyPercent)} unit="busy" tone="accent" />
+          <Sparkline values={gpuSeries} ceiling={100} tone="accent" />
+          <Gauge label="VRAM" used={gpu.vramUsedBytes} total={gpu.vramTotalBytes} format={formatBytes} />
+          <Facts
+            items={[
+              { label: "power", value: gpu.powerWatts === null ? "—" : `${formatNumber(gpu.powerWatts, 1)} W` },
+              ...temperatureFacts(gpu.temperaturesC),
+            ]}
+          />
+        </Panel>
+      )}
     </div>
   );
 }

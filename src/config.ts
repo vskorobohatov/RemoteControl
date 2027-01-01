@@ -17,6 +17,8 @@ export interface GpuConfig {
   expectPciDevice: string | null;
   rocmSmiFallback: boolean;
   rocmSmiIntervalMs: number;
+  nvidiaSmiFallback: boolean;
+  nvidiaSmiIntervalMs: number;
 }
 
 export interface MetricsConfig {
@@ -94,7 +96,13 @@ const isRegExp = (value: string): boolean => {
 const SERVER_DEFAULTS = { host: "127.0.0.1", port: 8790 } as const;
 const AUTH_DEFAULTS = { token: "", session_ttl_hours: 168 } as const;
 const STORAGE_DEFAULTS = { path: "data" } as const;
-const GPU_DEFAULTS = { card_path: "", rocm_smi_fallback: true, rocm_smi_interval_ms: 10_000 } as const;
+const GPU_DEFAULTS = {
+  card_path: "",
+  rocm_smi_fallback: true,
+  rocm_smi_interval_ms: 10_000,
+  nvidia_smi_fallback: true,
+  nvidia_smi_interval_ms: 10_000,
+} as const;
 const METRICS_DEFAULTS = {
   sample_interval_ms: 2000,
   retention_minutes: 15,
@@ -130,6 +138,8 @@ const gpuSchema = z
     expect_pci_device: z.string().optional(),
     rocm_smi_fallback: z.boolean().default(GPU_DEFAULTS.rocm_smi_fallback),
     rocm_smi_interval_ms: z.number().int().min(1000).max(600_000).default(GPU_DEFAULTS.rocm_smi_interval_ms),
+    nvidia_smi_fallback: z.boolean().default(GPU_DEFAULTS.nvidia_smi_fallback),
+    nvidia_smi_interval_ms: z.number().int().min(1000).max(600_000).default(GPU_DEFAULTS.nvidia_smi_interval_ms),
   })
   .default(GPU_DEFAULTS);
 
@@ -609,6 +619,8 @@ export function loadConfig(rootDir: string): AppConfig {
         expectPciDevice: cfg.metrics.gpu.expect_pci_device ?? null,
         rocmSmiFallback: cfg.metrics.gpu.rocm_smi_fallback,
         rocmSmiIntervalMs: cfg.metrics.gpu.rocm_smi_interval_ms,
+        nvidiaSmiFallback: cfg.metrics.gpu.nvidia_smi_fallback,
+        nvidiaSmiIntervalMs: cfg.metrics.gpu.nvidia_smi_interval_ms,
       },
     },
     update: {

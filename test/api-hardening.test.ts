@@ -119,7 +119,14 @@ async function testApp(apiToken = ""): Promise<TestApp> {
       retentionMinutes: 1,
       statusIntervalMs: 1000,
       cpu: { hwmonLabel: "test" },
-      gpu: { cardPath: "", expectPciDevice: null, rocmSmiFallback: false, rocmSmiIntervalMs: 10_000 },
+      gpu: {
+        cardPath: "",
+        expectPciDevice: null,
+        rocmSmiFallback: false,
+        rocmSmiIntervalMs: 10_000,
+        nvidiaSmiFallback: false,
+        nvidiaSmiIntervalMs: 10_000,
+      },
     },
     update: {
       enabled: false,

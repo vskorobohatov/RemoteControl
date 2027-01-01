@@ -29,6 +29,8 @@ metrics:
     # expect_pci_device: "0x1234"   # guards auto-detection
     rocm_smi_fallback: true
     rocm_smi_interval_ms: 10000     # 1000-600000; rocm-smi is a subprocess, so keep it slow
+    nvidia_smi_fallback: true
+    nvidia_smi_interval_ms: 10000   # 1000-600000; nvidia-smi is a subprocess, so keep it slow
 
 services_file: config/services.yaml
 

@@ -6,7 +6,7 @@ A self-hosted dashboard for one Linux machine: live CPU / memory / GPU metrics p
 - **Frontend** (`web/`) — React + Vite single-page app behind a sign-in gate: dashboard, monitor, settings and accounts routes. What a visitor may see and do comes from the session the server issued. Installable as a PWA.
 - **Services** are not plain child processes. Each one becomes a transient **systemd user scope** (`rc-<id>.scope`), so it keeps running when the dashboard restarts and is stopped with the exact signal and grace period you configured.
 
-Metrics come from `/proc`, `/sys/class/hwmon` and `/sys/class/drm`, with an optional `rocm-smi` fallback. Missing sensors degrade instead of failing.
+Metrics come from `/proc`, `/sys/class/hwmon` and `/sys/class/drm`. The GPU vendor is detected from the DRM device tree; AMD cards fall back to `rocm-smi`, NVIDIA cards to `nvidia-smi`. Missing sensors degrade instead of failing; a machine with no GPU metrics shows no GPU panel at all.
 
 ## Requirements
 
@@ -15,7 +15,7 @@ Metrics come from `/proc`, `/sys/class/hwmon` and `/sys/class/drm`, with an opti
 | Linux | the `/proc`, `/sys/class/hwmon`, `/sys/class/drm` readers | `uname -s` |
 | Node.js >= 22 | server and builds (`engines` in `package.json`) | `node -v` |
 | systemd user session with `systemctl --user` and `systemd-run` | every service start and stop | `systemctl --user is-system-running` |
-| `rocm-smi` (optional) | GPU metrics fallback | `command -v rocm-smi` |
+| `rocm-smi` or `nvidia-smi` (optional) | GPU metrics fallback for AMD / NVIDIA cards | `command -v rocm-smi`, `command -v nvidia-smi` |
 | Tunnel or reverse proxy (optional) | access from outside `127.0.0.1` | see `server.public_url` |
 | `git` + a reachable remote | the self-update on the Settings page | `git -C <root> remote -v` |
 | logind power access for the server's user | the *Shutdown* / *Restart* buttons | `systemctl --dry-run poweroff` exits 0 |

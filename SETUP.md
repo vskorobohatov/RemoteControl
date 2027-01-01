@@ -11,11 +11,11 @@ troubleshooting. What the app is and how it works is in [README.md](README.md).
 | Linux | the `/proc`, `/sys/class/hwmon`, `/sys/class/drm` readers | `uname -s` |
 | Node.js >= 22 | server and builds (`engines` in `package.json`) | `node -v` |
 | systemd user session with `systemctl --user` and `systemd-run` | every service start and stop | `systemctl --user is-system-running` |
-| `rocm-smi` (optional) | GPU metrics fallback | `command -v rocm-smi` |
+| `rocm-smi` or `nvidia-smi` (optional) | GPU metrics fallback for AMD / NVIDIA cards | `command -v rocm-smi`, `command -v nvidia-smi` |
 | Tunnel or reverse proxy (optional) | access from outside `127.0.0.1` | see `server.public_url` |
 | logind power access for the server's user | the *Shutdown* / *Restart* buttons on Settings | `systemctl --dry-run poweroff` exits 0 |
 
-Missing sensors degrade instead of failing: an unknown `hwmon_label` yields `cpu.temperatureC: null`, and a machine with no readable DRM card and no `rocm-smi` reports `gpu.source: "none"`.
+Missing sensors degrade instead of failing: an unknown `hwmon_label` yields `cpu.temperatureC: null`, and a machine whose detected card has no metrics source (no VRAM sysfs nodes and no `rocm-smi` / `nvidia-smi`) reports `gpu.source: "none"` - with no GPU metrics the Monitor page shows no GPU panel at all.
 
 ## 2. Create the local config files
 
@@ -60,6 +60,8 @@ Every key is optional; a missing block falls back to the default below. Invalid 
 | `metrics.gpu.expect_pci_device` | unset | guards auto-detection, e.g. `0x1234`; read yours with `cat /sys/class/drm/card*/device/device` |
 | `metrics.gpu.rocm_smi_fallback` | `true` | fall back to `rocm-smi` when sysfs exposes no VRAM nodes |
 | `metrics.gpu.rocm_smi_interval_ms` | `10000` | 1000-600000; `rocm-smi` is a subprocess, so keep it slow |
+| `metrics.gpu.nvidia_smi_fallback` | `true` | fall back to `nvidia-smi` when the detected card is NVIDIA |
+| `metrics.gpu.nvidia_smi_interval_ms` | `10000` | 1000-600000; `nvidia-smi` is a subprocess, so keep it slow |
 | `services_file` | `config/services.yaml` | resolved against the root directory |
 | `update.enabled` | `true` | turns the Self-update panel and its API routes on |
 | `update.remote` | `origin` | the git remote that is fetched and compared |
@@ -482,7 +484,7 @@ Pressing *refresh* retries against the live host and returns to the normal conso
 | `unit rc-x.scope did not become active within 10s` | the command exits immediately; read `logs/<id>.log` and `journalctl --user -u rc-x.scope` |
 | Service shows `failed` with a `lastExitCode` | the command itself failed; its output is in the log file |
 | `cpu.temperatureC` is `null` | wrong `metrics.cpu.hwmon_label`; list what exists with `cat /sys/class/hwmon/hwmon*/name` |
-| `gpu.source: "none"` | no DRM card exposing VRAM nodes and no `rocm-smi`; set `metrics.gpu.card_path` explicitly |
+| `gpu.source: "none"` | no DRM card exposing VRAM nodes and no `rocm-smi` / `nvidia-smi`; set `metrics.gpu.card_path` explicitly |
 | Blank page or 404 assets after a rebuild | the server still holds the old `index.html`; restart it |
 | `EADDRINUSE` on startup | another instance is running: `ss -ltnp \| grep -E ':8790'` |
 | `502` through the tunnel while `http://127.0.0.1:8790/api/health` is fine | nginx cannot reach the upstream: `sudo setsebool -P httpd_can_network_connect 1`, and label the listen port with `sudo semanage port -a -t http_port_t -p tcp 8080` |
