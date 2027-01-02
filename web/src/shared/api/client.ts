@@ -41,3 +41,12 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
 export function json(method: string, body: unknown): RequestInit {
   return { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) };
 }
+
+export async function pingHost(): Promise<boolean> {
+  try {
+    const response = await fetch("/api/health", { cache: "no-store" });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}

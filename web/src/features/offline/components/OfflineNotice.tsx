@@ -20,7 +20,7 @@ export function OfflineNotice() {
           {" · services, telemetry and accounts need the machine to be on"}
         </span>
       </span>
-      <Button variant="secondary" size="sm" loading={busy} disabled={busy} onClick={rc.reconnect}>
+      <Button className={styles.refresh} variant="secondary" size="sm" loading={busy} disabled={busy} onClick={rc.reconnect}>
         refresh
       </Button>
     </div>

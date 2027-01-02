@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MetricsSnapshot, Permission, ServiceState, SessionResponse, StoredFieldSecret } from "@server/types";
-import { isUnauthorized, messageOf } from "@shared/api/client";
+import { isUnauthorized, messageOf, pingHost } from "@shared/api/client";
 import { openEventStream } from "@shared/api/events";
 import { clearSessionToken, loadSessionToken, saveSessionToken } from "@shared/api/session";
 import { clearOfflineIdentity, loadOfflineIdentity, saveOfflineIdentity } from "@shared/api/offlineIdentity";
@@ -45,6 +45,7 @@ export interface RemoteControl {
 
 const POLL_INTERVAL_MS = 5000;
 const RETRY_DELAY_MS = 4000;
+const RECOVERY_PING_INTERVAL_MS = 3000;
 /* The live series is trimmed to the selected window once its sample interval is known;
    this floor covers the span before the first history response arrives. */
 const FALLBACK_MAX_POINTS = 900;
@@ -490,6 +491,27 @@ export function useRemoteControl(): RemoteControl {
       window.removeEventListener("online", reconnect);
     };
   }, [reconnect]);
+
+  useEffect(() => {
+    if (!stale && status !== "offline") {
+      return;
+    }
+    let disposed = false;
+    const timer = window.setInterval(() => {
+      if (!navigator.onLine) {
+        return;
+      }
+      void pingHost().then((alive) => {
+        if (alive && !disposed) {
+          reconnect();
+        }
+      });
+    }, RECOVERY_PING_INTERVAL_MS);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+    };
+  }, [stale, status, reconnect]);
 
   const runAction = useCallback(
     async (
