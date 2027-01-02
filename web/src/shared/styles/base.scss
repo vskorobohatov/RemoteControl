@@ -19,6 +19,12 @@ body {
     radial-gradient(900px 500px at 4% 108%, rgba(240, 169, 44, 0.07), transparent 72%),
     repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.016) 0 1px, transparent 1px 3px),
     var(--surface-base);
+  /* The body box is only one viewport tall (height: 100% above), so the fixed-size radial
+     images would otherwise tile down the whole document and paint glow bands mid-page.
+     Fixed attachment keeps each glow anchored to its screen corner; the scanline layer
+     keeps repeating, the glows do not. */
+  background-attachment: fixed;
+  background-repeat: no-repeat, no-repeat, repeat;
   color: var(--text-default);
   font-family: var(--font-mono);
   font-size: font-size(base);
