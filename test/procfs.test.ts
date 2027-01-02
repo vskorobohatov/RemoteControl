@@ -1,12 +1,32 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { parseProcStat, usagePercent } from "../src/lib/procfs.js";
+import { parseCpuTopology, parseProcStat, usagePercent } from "../src/lib/procfs.js";
 
 const IDLE_SAMPLE = [
   "cpu  100 0 100 800 50 10 5 0 0 0",
   "cpu0 50 0 50 400 25 5 2 0 0 0",
   "cpu1 50 0 50 400 25 5 3 0 0 0",
   "intr 12345",
+].join("\n");
+
+/** Minimal /proc/cpuinfo excerpt: two sockets of four logical processors each. */
+const DUAL_SOCKET_CPUINFO = [
+  "processor\t: 0",
+  "physical id\t: 0",
+  "core id\t\t: 0",
+  "",
+  "processor\t: 1",
+  "physical id\t: 0",
+  "core id\t\t: 1",
+  "",
+  "processor\t: 2",
+  "physical id\t: 1",
+  "core id\t\t: 0",
+  "",
+  "processor\t: 3",
+  "physical id\t: 1",
+  "core id\t\t: 1",
+  "",
 ].join("\n");
 
 describe("parseProcStat", () => {
@@ -38,6 +58,46 @@ describe("usagePercent", () => {
 
   it("clamps to zero when the counters did not advance", () => {
     assert.equal(usagePercent({ busy: 100, total: 1000 }, { busy: 100, total: 1000 }), 0);
+  });
+});
+
+describe("parseCpuTopology", () => {
+  it("counts logical processors per physical id, sorted by socket", () => {
+    const topology = parseCpuTopology(DUAL_SOCKET_CPUINFO);
+
+    assert.deepEqual(topology, [
+      { id: 0, logicalCores: 2 },
+      { id: 1, logicalCores: 2 },
+    ]);
+  });
+
+  it("sorts sockets even when cpuinfo lists them out of order", () => {
+    const shuffled = [
+      "processor\t: 0",
+      "physical id\t: 1",
+      "",
+      "processor\t: 1",
+      "physical id\t: 0",
+      "",
+      "processor\t: 2",
+      "physical id\t: 0",
+      "",
+    ].join("\n");
+
+    assert.deepEqual(parseCpuTopology(shuffled), [
+      { id: 0, logicalCores: 2 },
+      { id: 1, logicalCores: 1 },
+    ]);
+  });
+
+  it("collapses systems without physical id into a single socket", () => {
+    const armLike = ["processor\t: 0", "", "processor\t: 1", ""].join("\n");
+
+    assert.deepEqual(parseCpuTopology(armLike), [{ id: 0, logicalCores: 2 }]);
+  });
+
+  it("returns nothing for empty cpuinfo", () => {
+    assert.deepEqual(parseCpuTopology(""), []);
   });
 });
 

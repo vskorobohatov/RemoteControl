@@ -63,6 +63,56 @@ export function parseLoadAvg(content: string): [number, number, number] {
   return [toNumber(parts[0]), toNumber(parts[1]), toNumber(parts[2])];
 }
 
+export interface CpuSocketTopology {
+  /** PCI physical id of the socket; systems without it collapse into socket 0. */
+  id: number;
+  logicalCores: number;
+}
+
+/**
+ * Sockets in id order with the logical processor count each reports, parsed from
+ * /proc/cpuinfo. Each blank-line-separated block describes one processor and may
+ * carry its own "physical id"; blocks without one (ARM and friends) collapse into
+ * socket 0. On x86 the processor numbers line up with /proc/stat cpuN ordering,
+ * which lets the sampler hand each socket a contiguous core range.
+ */
+export function parseCpuTopology(content: string): CpuSocketTopology[] {
+  const counts = new Map<number, number>();
+  let inBlock = false;
+  let physicalId = 0;
+
+  const flushBlock = (): void => {
+    if (inBlock) {
+      counts.set(physicalId, (counts.get(physicalId) ?? 0) + 1);
+    }
+    inBlock = false;
+    physicalId = 0;
+  };
+
+  for (const rawLine of content.split("\n")) {
+    const line = rawLine.trim();
+    if (line.length === 0) {
+      flushBlock();
+      continue;
+    }
+    if (/^processor\s*:/.test(line)) {
+      /* A new block; a missing blank line between blocks must not merge them. */
+      flushBlock();
+      inBlock = true;
+      continue;
+    }
+    const physical = line.match(/^physical id\s*:\s*(\d+)/);
+    if (physical !== null) {
+      physicalId = toNumber(physical[1]);
+    }
+  }
+  flushBlock();
+
+  return [...counts.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([id, logicalCores]) => ({ id, logicalCores }));
+}
+
 export function parseMemInfo(content: string): MemoryStat {
   const values = new Map<string, number>();
   for (const line of content.split("\n")) {

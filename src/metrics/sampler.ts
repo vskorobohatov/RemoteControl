@@ -28,8 +28,8 @@ export class MetricsSampler {
     const fallbackIntervalMs =
       vendor === "nvidia" ? this.config.gpu.nvidiaSmiIntervalMs : this.config.gpu.rocmSmiIntervalMs;
     const fallbackDue = now - this.lastFallbackAt >= fallbackIntervalMs;
-    const gpu = await this.gpu.read(fallbackDue);
-    if (gpu.source === "rocm-smi" || gpu.source === "nvidia-smi") {
+    const gpus = await this.gpu.read(fallbackDue);
+    if (gpus.some((gpu) => gpu.source === "rocm-smi" || gpu.source === "nvidia-smi")) {
       this.lastFallbackAt = now;
     }
 
@@ -37,7 +37,7 @@ export class MetricsSampler {
       t: now,
       cpu: this.cpu.read(),
       memory: readMemoryMetrics(),
-      gpu,
+      gpus,
     };
 
     this.store.push(snapshot);

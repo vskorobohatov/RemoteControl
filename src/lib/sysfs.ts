@@ -45,13 +45,15 @@ export function listHwmonDevices(root: string = HWMON_ROOT): HwmonDevice[] {
   return devices;
 }
 
-export function findHwmonByName(name: string, root: string = HWMON_ROOT): string | null {
-  for (const device of listHwmonDevices(root)) {
-    if (device.name === name) {
-      return device.dir;
-    }
-  }
-  return null;
+/**
+ * Every hwmon directory reporting the given sensor name, in enumeration order.
+ * Multi-socket machines expose one k10temp/coretemp device per socket; the
+ * enumeration order is the only socket hint the kernel gives us.
+ */
+export function listHwmonByName(name: string, root: string = HWMON_ROOT): string[] {
+  return listHwmonDevices(root)
+    .filter((device) => device.name === name)
+    .map((device) => device.dir);
 }
 
 /** Temperatures in degrees C, keyed by the hwmon label (Tctl, edge, junction, mem, ...). */

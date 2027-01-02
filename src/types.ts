@@ -11,11 +11,24 @@ export type ServiceStatus =
 /** "rc" means started by RemoteControl, "external" means adopted from outside. */
 export type ServiceManagedBy = "rc" | "external" | null;
 
+export interface CpuSocketMetrics {
+  id: number;
+  logicalCores: number;
+  /** Half-open [coreStart, coreEnd) range this socket owns in perCorePercent. */
+  coreStart: number;
+  coreEnd: number;
+  /** Tick-weighted utilisation across the socket's logical cores. */
+  totalPercent: number;
+  /** Package temperature from this socket's hwmon sensor, when one is matched. */
+  temperatureC: number | null;
+}
+
 export interface CpuMetrics {
   totalPercent: number;
   perCorePercent: number[];
+  /** One entry per physical socket; a single entry on uniprocessor machines. */
+  sockets: CpuSocketMetrics[];
   loadAvg: [number, number, number];
-  temperatureC: number | null;
 }
 
 export interface MemoryMetrics {
@@ -27,10 +40,12 @@ export interface MemoryMetrics {
 }
 
 export interface GpuMetrics {
-  present: boolean;
-  source: "sysfs" | "rocm-smi" | "nvidia-smi" | "none";
-  /** Vendor of the card these metrics came from; null when no card was detected. */
-  vendor: "amd" | "nvidia" | null;
+  /** Stable ordinal used to pair a card's history series across samples. */
+  index: number;
+  /** DRM device name when known (card0, card1, ...); null when the source tool does not report it. */
+  drmName: string | null;
+  source: "sysfs" | "rocm-smi" | "nvidia-smi";
+  vendor: "amd" | "nvidia";
   model: string | null;
   busyPercent: number | null;
   vramTotalBytes: number | null;
@@ -43,7 +58,13 @@ export interface MetricsSnapshot {
   t: number;
   cpu: CpuMetrics;
   memory: MemoryMetrics;
-  gpu: GpuMetrics;
+  /** Every readable card, sorted by index; empty on machines without GPU metrics. */
+  gpus: GpuMetrics[];
+}
+
+export interface GpuIdentity {
+  model: string | null;
+  vramTotalBytes: number | null;
 }
 
 export interface SystemInfo {
@@ -55,9 +76,9 @@ export interface SystemInfo {
   uptimeSeconds: number;
   cpuModel: string;
   logicalCores: number;
+  cpuSocketCount: number;
   memoryTotalBytes: number;
-  gpuModel: string | null;
-  vramTotalBytes: number | null;
+  gpus: GpuIdentity[];
 }
 
 export interface ServiceHealth {

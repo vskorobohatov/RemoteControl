@@ -90,9 +90,9 @@ const SYSTEM_INFO: SystemInfo = {
   uptimeSeconds: 42,
   cpuModel: "Test CPU",
   logicalCores: 4,
+  cpuSocketCount: 1,
   memoryTotalBytes: 1024,
-  gpuModel: null,
-  vramTotalBytes: null,
+  gpus: [],
 };
 
 interface TestApp {

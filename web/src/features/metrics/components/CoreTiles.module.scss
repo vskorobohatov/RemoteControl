@@ -1,0 +1,22 @@
+@use "../../../shared/styles" as *;
+
+/* Square tiles, capped at MAX_COLUMNS per row (set inline); the 44px ceiling
+   keeps a 44-thread socket from inflating into a wall of giant squares. */
+.tiles {
+  display: grid;
+  gap: space(1);
+  justify-content: start;
+}
+
+.tile {
+  aspect-ratio: 1;
+  border-radius: radius(sm);
+  background: rgba(255, 255, 255, 0.04);
+  transition: background 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@each $name, $value in $tones {
+  .#{$name} {
+    background: linear-gradient(180deg, #{$value}, rgba($value, 0.45));
+  }
+}
