@@ -14,7 +14,6 @@ interface FieldEditorProps {
   onRemove: () => void;
 }
 
-/** One start option of the draft: kind picker plus the editors that kind needs. */
 export function FieldEditor({ field, error, onChange, onRemove }: FieldEditorProps) {
   return (
     <div className={styles.fieldCard}>
@@ -176,7 +175,6 @@ function SelectEditor({ field, onChange }: { field: DraftField; onChange: (field
   );
 }
 
-/** One-line-per-value editor for a string array. */
 export function ArgsEditor({ label, args, onChange }: { label: string; args: string[]; onChange: (args: string[]) => void }) {
   return (
     <div className={styles.args}>

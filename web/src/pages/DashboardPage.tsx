@@ -16,8 +16,6 @@ const SORT_OPTIONS: readonly { value: SortMode; label: string }[] = [
   { value: "lastUsed", label: "Last used" },
 ];
 
-/* The chosen order outlives the page like the session token does; a fresh browser gets the
-   default, "last used". */
 const SORT_STORAGE_KEY = "remotecontrol.sortMode";
 
 function loadSortMode(): SortMode {
@@ -25,10 +23,7 @@ function loadSortMode(): SortMode {
   return stored === "lastUsed" || stored === "alphabetical" ? stored : "lastUsed";
 }
 
-/**
- * Running services lead, compared by when their current run started. Stopped ones follow,
- * compared by when their last run ended; a service that never ran trails with neither.
- */
+/** Running first by when their current run started, then stopped by their last end; never-ran last. */
 function byLastUsed(a: ServiceState, b: ServiceState): number {
   const aStarted = a.startedAt;
   const bStarted = b.startedAt;

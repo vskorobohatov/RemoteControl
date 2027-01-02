@@ -11,7 +11,6 @@ import { useCopyFlash } from "@shared/hooks/useCopyFlash";
 import { STATUS_TONE, TRANSITIONAL } from "../status";
 import styles from "./ServiceCard.module.scss";
 
-/** A non-secret value on the card: its label, the text in a selectable box, the button beside it. */
 function ValueCopy({ label, value }: { label: string; value: string }) {
   const copy = useCopyFlash();
   return (
@@ -33,7 +32,6 @@ function ValueCopy({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** A secret stays unreadable on the card: its label, dots instead of the value, the copy button once stored. */
 function SecretCopy({ field, value }: { field: FieldSpec; value: string }) {
   const copy = useCopyFlash();
   return (
@@ -60,7 +58,6 @@ function SecretCopy({ field, value }: { field: FieldSpec; value: string }) {
 
 interface ServiceCardProps {
   service: ServiceState;
-  /** The secrets of this service the server remembers, by field key. Empty for roles that may not start. */
   storedSecrets: Record<string, string>;
   canControl: boolean;
   animate?: boolean;
@@ -68,7 +65,6 @@ interface ServiceCardProps {
   onDetails: (id: string) => void;
 }
 
-/** The card is a summary: what runs, what it runs with, and the way to its page. */
 export function ServiceCard({ service, storedSecrets, canControl, animate, onToggle, onDetails }: ServiceCardProps) {
   const tone = STATUS_TONE[service.status];
   const transitional = TRANSITIONAL.has(service.status);

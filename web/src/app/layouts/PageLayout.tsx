@@ -14,7 +14,6 @@ export function PageGrid({ single = false, children }: PageGridProps) {
 interface PageColumnProps {
   title?: string;
   counters?: ReactNode;
-  /** Page actions; they sit at the far end of the head, or at its start when there is no title. */
   actions?: ReactNode;
   variant?: "primary" | "side";
   children: ReactNode;

@@ -4,21 +4,14 @@ import styles from "./EditorHeader.module.scss";
 import { Button } from "./Button";
 
 interface EditorHeaderProps {
-  /** Where the back button leads; the label names the destination. */
   backLabel: string;
   onBack: () => void;
-  /** What is being created or edited; sits between the back button and the actions. */
   title?: string;
-  /** Page actions at the far end of the header, e.g. the green save button. */
   actions?: ReactNode;
 }
 
-/**
- * The sticky header of a details/edit form: back at the left, actions at the right.
- * Pages place it above the page grid so it spans the full width; it pins just under the
- * app topbar. Its own height goes out as --editor-header-h so sticky siblings (the
- * service builder's preview panel) can pin below it.
- */
+/** Sticky back/actions bar for details/edit pages; pins under the app topbar and publishes
+ *  its height as --editor-header-h so sticky siblings can pin below it. */
 export function EditorHeader({ backLabel, onBack, title, actions }: EditorHeaderProps) {
   const ref = useRef<HTMLElement | null>(null);
 

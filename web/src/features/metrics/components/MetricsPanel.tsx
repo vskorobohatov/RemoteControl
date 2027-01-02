@@ -83,7 +83,6 @@ export function MetricsPanel({ series, layout = "stack", animate }: MetricsPanel
   );
 }
 
-/** One socket: its own load line, core tiles and package temperature. */
 function SocketPanel({
   socket,
   series,
@@ -118,7 +117,6 @@ function SocketPanel({
   );
 }
 
-/** One card: busy line, VRAM gauge and this card's own sensors. */
 function GpuPanel({ gpu, series, animate }: { gpu: GpuMetrics; series: MetricsSnapshot[]; animate?: boolean }) {
   const busySeries = series.map((point) => {
     const card = point.gpus.find((entry) => entry.index === gpu.index);
@@ -152,7 +150,6 @@ function Readout({ value, unit, tone }: { value: string; unit: string; tone: "pr
   );
 }
 
-/** One fact per hwmon sensor (edge, junction, mem, ...), in driver order. */
 function temperatureFacts(temps: Record<string, number>): Fact[] {
   const entries = Object.entries(temps);
   if (entries.length === 0) {

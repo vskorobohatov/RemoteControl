@@ -84,7 +84,6 @@ function SecretEditor({
   );
 }
 
-/** Everything a card only summarizes, plus the logs that always stay open here. */
 export function ServiceDetailsPage() {
   const rc = useRemoteControlContext();
   const navigate = useNavigate();

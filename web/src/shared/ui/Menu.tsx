@@ -10,7 +10,6 @@ export interface MenuAction {
   disabled?: boolean;
   tone?: "danger";
   title?: string;
-  /** If true, the menu stays open after this action is selected (for two-step confirmations). */
   keepOpen?: boolean;
 }
 

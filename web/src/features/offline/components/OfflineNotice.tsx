@@ -3,10 +3,7 @@ import { Button } from "@shared/ui/Button";
 import { formatTimestamp } from "@shared/lib/format";
 import styles from "./OfflineNotice.module.scss";
 
-/**
- * The host answers nothing but the installed app still booted. Rendered in place of the ordinary
- * error banner: it names what is missing and offers the one action that can help.
- */
+/** The host answers nothing but the installed app still booted. */
 export function OfflineNotice() {
   const rc = useRemoteControlContext();
   const account = rc.session?.user ?? null;

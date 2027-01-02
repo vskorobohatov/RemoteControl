@@ -17,7 +17,6 @@ import { MIN_LOGIN_LENGTH, MIN_PASSWORD_LENGTH, draftFor, emptyDraft, toPatch, t
 import styles from "./UserEditorPage.module.scss";
 
 interface UserEditorPageProps {
-  /** "create" opens an empty form; "edit" loads the account named by :userId. */
   mode: "create" | "edit";
 }
 

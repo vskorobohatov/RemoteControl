@@ -7,7 +7,6 @@ interface ServiceListProps {
   services: ServiceState[];
   storedSecrets: Record<string, Record<string, string>>;
   canControl: boolean;
-  /** The host answers nothing: an empty list here means unknown, not undefined. */
   stale?: boolean;
   animate?: boolean;
   onToggle: (id: string) => Promise<void>;

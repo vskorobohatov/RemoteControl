@@ -32,7 +32,6 @@ import { ArgsEditor, FieldEditor } from "./FieldEditor";
 import styles from "./ServiceBuilderPage.module.scss";
 
 interface ServiceBuilderPageProps {
-  /** "create" opens an empty form; "edit" loads the stored definition of :serviceId. */
   mode: "create" | "edit";
 }
 

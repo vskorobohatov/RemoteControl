@@ -6,7 +6,6 @@ interface LogFeedOptions {
   fetch: () => Promise<LogPage>;
   id: string;
   logPath: string;
-  /** For viewers that are on screen from the start and have no toggle: feed immediately. */
   autoOpen?: boolean;
 }
 
