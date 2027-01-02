@@ -1,11 +1,5 @@
 @use "../../../shared/styles" as *;
 
-.form {
-  display: flex;
-  flex-direction: column;
-  gap: space(3);
-}
-
 .section {
   display: flex;
   flex-direction: column;
@@ -111,13 +105,14 @@
   display: none;
 }
 
-/* The sticky preview: the command this draft would run. */
+/* The sticky preview: the command this draft would run. It pins below the topbar and the
+   editor header, whose heights are published as --app-topbar-h and --editor-header-h. */
 .preview {
   display: flex;
   flex-direction: column;
   gap: space(2);
   position: sticky;
-  top: space(2);
+  top: calc(var(--app-topbar-h, 0px) + var(--editor-header-h, 0px) + space(2));
 }
 
 .previewCommand {

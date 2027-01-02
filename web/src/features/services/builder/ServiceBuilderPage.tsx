@@ -183,25 +183,25 @@ export function ServiceBuilderPage({ mode }: ServiceBuilderPageProps) {
   }
 
   return (
-    <PageGrid>
-      <PageColumn>
-        <form
-          className={styles.form}
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
-        >
-          <EditorHeader
-            backLabel="dashboard"
-            onBack={leave}
-            title={mode === "create" ? "Add service" : `Edit ${editId}`}
-            actions={
-              <Button type="submit" variant="success" size="lg" loading={saving}>
-                {mode === "create" ? "create service" : "save changes"}
-              </Button>
-            }
-          />
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <EditorHeader
+        backLabel="dashboard"
+        onBack={leave}
+        title={mode === "create" ? "Add service" : `Edit ${editId}`}
+        actions={
+          <Button type="submit" variant="success" size="lg" loading={saving}>
+            {mode === "create" ? "create service" : "save changes"}
+          </Button>
+        }
+      />
+
+      <PageGrid>
+        <PageColumn>
           {mode === "create" ? (
             <Card as="section" className={styles.section}>
               <div className={styles.importRow}>
@@ -370,31 +370,31 @@ export function ServiceBuilderPage({ mode }: ServiceBuilderPageProps) {
           </Card>
 
           {saveError !== null ? <Message tone="danger">{saveError}</Message> : null}
-        </form>
-      </PageColumn>
+        </PageColumn>
 
-      <PageColumn variant="side">
-        <Panel className={styles.preview}>
-          <PanelHeader title="This is what will run" />
-          <p className={styles.hint}>The exact command line, with every option at its default.</p>
-          <code className={styles.previewCommand}>{previewCommand(draft)}</code>
-          {previewEnv(draft).length > 0 ? (
-            <>
-              <p className={styles.previewLabel}>environment injected at start</p>
-              <ul className={styles.previewList}>
-                {previewEnv(draft).map((name) => (
-                  <li key={name}>{name}</li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-          <p className={styles.hint}>
-            Saved to config/services.d/{draft.id.trim().length > 0 ? draft.id.trim() : "..."}.yaml. The server refuses a
-            definition it could not boot with.
-          </p>
-        </Panel>
-      </PageColumn>
-    </PageGrid>
+        <PageColumn variant="side">
+          <Panel className={styles.preview}>
+            <PanelHeader title="This is what will run" />
+            <p className={styles.hint}>The exact command line, with every option at its default.</p>
+            <code className={styles.previewCommand}>{previewCommand(draft)}</code>
+            {previewEnv(draft).length > 0 ? (
+              <>
+                <p className={styles.previewLabel}>environment injected at start</p>
+                <ul className={styles.previewList}>
+                  {previewEnv(draft).map((name) => (
+                    <li key={name}>{name}</li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+            <p className={styles.hint}>
+              Saved to config/services.d/{draft.id.trim().length > 0 ? draft.id.trim() : "..."}.yaml. The server refuses a
+              definition it could not boot with.
+            </p>
+          </Panel>
+        </PageColumn>
+      </PageGrid>
+    </form>
   );
 }
 

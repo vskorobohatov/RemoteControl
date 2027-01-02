@@ -227,135 +227,137 @@ export function ServiceDetailsPage() {
   ];
 
   return (
-    <PageGrid single>
-      <PageColumn>
-        <EditorHeader
-          backLabel="dashboard"
-          onBack={() => navigate("/")}
-          actions={
-            <>
-              {service.editable ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  glyph={exported ? <CheckIcon /> : <DownloadIcon />}
-                  loading={exporting}
-                  active={exported}
-                  onClick={() => void exportConfigFile()}
-                  title={exported ? "exported again just now" : "download this service's definition as a YAML file"}
-                >
-                  export
-                </Button>
-              ) : null}
-              {canControl && service.editable ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  glyph={<EditIcon />}
-                  disabled={running || transitional}
-                  onClick={() => navigate(`/services/${encodeURIComponent(service.id)}/edit`)}
-                  title={running ? "stop the service before editing it" : "edit this service"}
-                >
-                  edit
-                </Button>
-              ) : null}
-            </>
-          }
-        />
-        {exportError !== null ? <Message tone="danger">{exportError}</Message> : null}
-        <Card accent={tone ?? undefined}>
-          <header className={styles.head}>
-            <div className={styles.identity}>
-              <span
-                className={classnames(
-                  styles.dot,
-                  tone !== null && styles[`dot-${tone}`],
-                  transitional && styles.dotBlink,
-                )}
-                aria-hidden="true"
-              />
-              <h2 className={styles.name}>{service.name}</h2>
-              <code className={styles.key}>{service.id}</code>
-            </div>
-            <div className={styles.state}>
-              <StatusPill tone={tone ?? undefined}>{service.status}</StatusPill>
-              <PowerToggle
-                on={running}
-                disabled={!canControl || transitional}
-                label={running ? `stop ${service.name}` : `start ${service.name}`}
-                onChange={() => void (running ? rc.stop(service.id) : rc.start(service.id, startValues()))}
-              />
-            </div>
-          </header>
+    <div>
+      <EditorHeader
+        backLabel="dashboard"
+        onBack={() => navigate("/")}
+        actions={
+          <>
+            {service.editable ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                glyph={exported ? <CheckIcon /> : <DownloadIcon />}
+                loading={exporting}
+                active={exported}
+                onClick={() => void exportConfigFile()}
+                title={exported ? "exported again just now" : "download this service's definition as a YAML file"}
+              >
+                export
+              </Button>
+            ) : null}
+            {canControl && service.editable ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                glyph={<EditIcon />}
+                disabled={running || transitional}
+                onClick={() => navigate(`/services/${encodeURIComponent(service.id)}/edit`)}
+                title={running ? "stop the service before editing it" : "edit this service"}
+              >
+                edit
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+      <PageGrid single>
+        <PageColumn>
+          {exportError !== null ? <Message tone="danger">{exportError}</Message> : null}
+          <Card accent={tone ?? undefined}>
+            <header className={styles.head}>
+              <div className={styles.identity}>
+                <span
+                  className={classnames(
+                    styles.dot,
+                    tone !== null && styles[`dot-${tone}`],
+                    transitional && styles.dotBlink,
+                  )}
+                  aria-hidden="true"
+                />
+                <h2 className={styles.name}>{service.name}</h2>
+                <code className={styles.key}>{service.id}</code>
+              </div>
+              <div className={styles.state}>
+                <StatusPill tone={tone ?? undefined}>{service.status}</StatusPill>
+                <PowerToggle
+                  on={running}
+                  disabled={!canControl || transitional}
+                  label={running ? `stop ${service.name}` : `start ${service.name}`}
+                  onChange={() => void (running ? rc.stop(service.id) : rc.start(service.id, startValues()))}
+                />
+              </div>
+            </header>
 
-          {service.description.length > 0 ? <p className={styles.description}>{service.description}</p> : null}
+            {service.description.length > 0 ? <p className={styles.description}>{service.description}</p> : null}
 
-          {service.link !== null ? (
-            <div className={styles.link}>
-              <a className={styles.linkUrl} href={service.link} target="_blank" rel="noreferrer noopener" title="open in a new tab">
-                {service.link}
-              </a>
-              <LinkCopy url={service.link} />
-            </div>
-          ) : null}
+            {service.link !== null ? (
+              <div className={styles.link}>
+                <a className={styles.linkUrl} href={service.link} target="_blank" rel="noreferrer noopener" title="open in a new tab">
+                  {service.link}
+                </a>
+                <LinkCopy url={service.link} />
+              </div>
+            ) : null}
 
-          {service.lastError !== null ? <Message tone="danger">{service.lastError}</Message> : null}
+            {service.lastError !== null ? <Message tone="danger">{service.lastError}</Message> : null}
 
-          <Facts items={facts} />
-        </Card>
+            <Facts items={facts} />
+          </Card>
 
-        <Card>
-          <h3 className={styles.section}>Start options</h3>
-          {service.fields.length === 0 ? <p className={styles.emptySection}>This service declares no start options.</p> : null}
-          {service.fields.map((field) => {
-            if (field.kind === "secret") {
+          <Card>
+            <h3 className={styles.section}>Start options</h3>
+            {service.fields.length === 0 ? <p className={styles.emptySection}>This service declares no start options.</p> : null}
+            {service.fields.map((field) => {
+              if (field.kind === "secret") {
+                return (
+                  <SecretEditor
+                    key={field.key}
+                    field={field}
+                    value={secretDraft[field.key] ?? ""}
+                    stored={storedSecretsOfService[field.key] ?? ""}
+                    editable={fieldsEditable}
+                    onChange={(next) => setSecretDraft((previous) => ({ ...previous, [field.key]: next }))}
+                  />
+                );
+              }
               return (
-                <SecretEditor
+                <FieldControl
                   key={field.key}
                   field={field}
-                  value={secretDraft[field.key] ?? ""}
-                  stored={storedSecretsOfService[field.key] ?? ""}
-                  editable={fieldsEditable}
-                  onChange={(next) => setSecretDraft((previous) => ({ ...previous, [field.key]: next }))}
+                  value={draft[field.key] ?? initialFieldValue(field)}
+                  disabled={!fieldsEditable}
+                  onChange={(next) => setDraft((previous) => ({ ...previous, [field.key]: next }))}
                 />
               );
-            }
-            return (
-              <FieldControl
-                key={field.key}
-                field={field}
-                value={draft[field.key] ?? initialFieldValue(field)}
-                disabled={!fieldsEditable}
-                onChange={(next) => setDraft((previous) => ({ ...previous, [field.key]: next }))}
-              />
-            );
-          })}
-          <p className={styles.hint}>
-            {running
-              ? "Stop the service to change its start options. The saved values are what the next start uses."
-              : "Saved without starting; these are the values the next start uses."}
-          </p>
-          <Actions direction="row" align="end">
-            <Button
-              size="sm"
-              disabled={!fieldsEditable || !dirty}
-              onClick={() => void saveOptions()}
-              title={running ? "stop the service before changing its start options" : "save the changed options"}
-            >
-              save
-            </Button>
-          </Actions>
-        </Card>
+            })}
+            <p className={styles.hint}>
+              {running
+                ? "Stop the service to change its start options. The saved values are what the next start uses."
+                : "Saved without starting; these are the values the next start uses."}
+            </p>
+            <Actions direction="row" align="end">
+              <Button
+                size="sm"
+                disabled={!fieldsEditable || !dirty}
+                onClick={() => void saveOptions()}
+                title={running ? "stop the service before changing its start options" : "save the changed options"}
+              >
+                save
+              </Button>
+            </Actions>
+          </Card>
 
-        <Card>
-          <h3 className={styles.section}>Log</h3>
-          {rc.can("services:logs") ? (
-            <LogViewer log={log.log} fallbackPath={service.logPath} truncateBytes={LOG_BYTES} />
-          ) : (
-            <Message>Your role may not read service logs.</Message>
-          )}
-        </Card>
-      </PageColumn>
-    </PageGrid>
+          <Card>
+            <h3 className={styles.section}>Log</h3>
+            {rc.can("services:logs") ? (
+              <LogViewer log={log.log} fallbackPath={service.logPath} truncateBytes={LOG_BYTES} />
+            ) : (
+              <Message>Your role may not read service logs.</Message>
+            )}
+          </Card>
+        </PageColumn>
+      </PageGrid>
+    </div>
   );
 }

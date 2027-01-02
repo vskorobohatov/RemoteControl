@@ -117,20 +117,20 @@ export function UserEditorPage({ mode }: UserEditorPageProps) {
   }
 
   return (
-    <PageGrid single>
-      <PageColumn>
-        <form className={styles.form} onSubmit={submit}>
-          <EditorHeader
-            backLabel="accounts"
-            onBack={leave}
-            title={mode === "create" ? "Add user" : `Edit ${target?.login ?? userId}`}
-            actions={
-              <Button type="submit" variant="success" size="lg" loading={users.busy}>
-                {mode === "create" ? "create account" : "save changes"}
-              </Button>
-            }
-          />
+    <form onSubmit={submit}>
+      <EditorHeader
+        backLabel="accounts"
+        onBack={leave}
+        title={mode === "create" ? "Add user" : `Edit ${target?.login ?? userId}`}
+        actions={
+          <Button type="submit" variant="success" size="lg" loading={users.busy}>
+            {mode === "create" ? "create account" : "save changes"}
+          </Button>
+        }
+      />
 
+      <PageGrid single>
+        <PageColumn>
           <Card as="section" className={styles.section}>
             <h4 className={styles.sectionTitle}>Account</h4>
             <div className={styles.grid}>
@@ -167,8 +167,8 @@ export function UserEditorPage({ mode }: UserEditorPageProps) {
           </Card>
 
           {users.error !== null ? <Message tone="danger">{users.error}</Message> : null}
-        </form>
-      </PageColumn>
-    </PageGrid>
+        </PageColumn>
+      </PageGrid>
+    </form>
   );
 }
