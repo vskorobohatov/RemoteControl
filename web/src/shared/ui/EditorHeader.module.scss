@@ -3,8 +3,8 @@
 /* Full-width sticky bar placed above the page grid: it pins just under the app topbar
    (AppShell publishes its height as --app-topbar-h, this header publishes its own as
    --editor-header-h so sticky siblings can pin below it). The inline padding mirrors
-   PageGrid's so the content lines up with the columns below. No background of its own:
-   it is transparent and only the buttons and the rule at its bottom stay visible. */
+   PageGrid's so the content lines up with the columns below. The surface is the same
+   frosted bar as the topbar, so scrolled content stays behind it instead of through it. */
 .header {
   position: sticky;
   top: var(--app-topbar-h, 0px);
@@ -15,6 +15,7 @@
   gap: space(3);
   padding: space(2) space(5);
   border-bottom: 1px solid var(--border-default);
+  @include sticky-bar;
 
   @include respond-to(narrow) {
     padding: space(2) space(3);

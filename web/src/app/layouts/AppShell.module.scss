@@ -16,8 +16,7 @@
   gap: 22px;
   padding: space(3) space(5);
   border-bottom: 1px solid var(--border-default);
-  background: linear-gradient(180deg, rgba(9, 11, 10, 0.97), rgba(9, 11, 10, 0.82));
-  backdrop-filter: blur(10px);
+  @include sticky-bar;
 
   @include respond-to(narrow) {
     padding: space(2) space(3);

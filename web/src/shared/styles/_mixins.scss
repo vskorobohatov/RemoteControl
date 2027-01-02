@@ -36,6 +36,14 @@
   letter-spacing: tracking($key);
 }
 
+/* The frosted surface shared by the app topbar and the editor headers: a near-opaque
+   gradient with a blur, so content scrolling underneath stays dimmed instead of showing
+   through the pinned bar. */
+@mixin sticky-bar {
+  background: linear-gradient(180deg, rgba(9, 11, 10, 0.97), rgba(9, 11, 10, 0.82));
+  backdrop-filter: blur(10px);
+}
+
 @mixin focus-ring($offset: 2px) {
   outline: 1px solid var(--tone-primary);
   outline-offset: $offset;
