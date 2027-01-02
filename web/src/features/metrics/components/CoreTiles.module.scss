@@ -8,15 +8,25 @@
   justify-content: start;
 }
 
+/* The tone lives in background-color so it can transition; gradients (the old
+   background shorthand) are not interpolatable and would snap instead. The
+   static overlay keeps the subtle depth without blocking the colour blend. */
 .tile {
   aspect-ratio: 1;
   border-radius: radius(sm);
-  background: rgba(255, 255, 255, 0.04);
-  transition: background 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  background-color: rgba(255, 255, 255, 0.04);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0.18));
+  transition: background-color 0.45s ease;
 }
 
 @each $name, $value in $tones {
   .#{$name} {
-    background: linear-gradient(180deg, #{$value}, rgba($value, 0.45));
+    background-color: $value;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile {
+    transition: none;
   }
 }

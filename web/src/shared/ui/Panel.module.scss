@@ -2,6 +2,9 @@
 
 .panel {
   display: grid;
+  /* Cards in a stretched grid row keep their height but pin their content to
+     the top instead of letting the grid spread the slack between rows. */
+  align-content: start;
   > * {
     min-width: 0;
   }

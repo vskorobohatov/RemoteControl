@@ -24,7 +24,6 @@ export function Gauge({ label, used, total, format }: GaugeProps) {
       <div className={styles.track}>
         <div className={classnames(styles.fill, tone)} style={{ width: `${percent}%` }} />
       </div>
-      <div className={styles.percent}>{percent}%</div>
     </div>
   );
 }

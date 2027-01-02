@@ -9,16 +9,12 @@ export interface Fact {
 
 interface FactsProps {
   items: readonly Fact[];
-  minWidth?: number;
   className?: string;
 }
 
-export function Facts({ items, minWidth = 150, className }: FactsProps) {
+export function Facts({ items, className }: FactsProps) {
   return (
-    <dl
-      className={classnames(styles.facts, className)}
-      style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${minWidth}px, 1fr))` }}
-    >
+    <dl className={classnames(styles.facts, className)}>
       {items.map((item) => (
         <div key={item.label} className={styles.item}>
           <dt className={styles.label}>{item.label}</dt>

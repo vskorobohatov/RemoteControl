@@ -1,8 +1,11 @@
 @use "../styles" as *;
 
+/* Facts flow in a row and wrap onto new lines when they stop fitting, so a
+   narrow card stacks them while a wide one keeps them on one line. */
 .facts {
-  display: grid;
-  gap: space(2) space(3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: space(2) space(4);
   margin: 0;
 }
 
