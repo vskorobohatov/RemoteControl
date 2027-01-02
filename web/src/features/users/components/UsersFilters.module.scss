@@ -1,0 +1,24 @@
+@use "../../../shared/styles" as *;
+
+.filters {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: space(2);
+}
+
+.search {
+  flex: 0 0 220px;
+  width: 220px;
+  max-width: 220px;
+
+  @include respond-to(narrow) {
+    flex: 1 1 160px;
+    width: auto;
+  }
+}
+
+.role {
+  flex: 0 0 auto;
+  min-width: 130px;
+}

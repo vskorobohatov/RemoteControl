@@ -1,0 +1,7 @@
+@use "../shared/styles" as *;
+
+@include respond-to(narrow) {
+  .actionLabel {
+    @include visually-hidden;
+  }
+}

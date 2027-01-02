@@ -1,0 +1,88 @@
+@use "../../../shared/styles" as *;
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.headCell {
+  padding: space(1) space(2);
+  border-bottom: 1px solid var(--border-strong);
+  font-size: font-size(xs);
+  font-weight: 400;
+  @include caps(wide);
+  text-align: left;
+  color: var(--text-faint);
+}
+
+.cell {
+  padding: space(2);
+  border-bottom: 1px solid var(--border-default);
+  color: var(--text-dim);
+  vertical-align: middle;
+}
+
+tbody tr {
+  transition: background 0.12s ease;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.025);
+  }
+}
+
+.selfRow > td:first-child {
+  box-shadow: inset 2px 0 0 var(--tone-external);
+}
+
+.loginCell {
+  padding: space(2);
+  border-bottom: 1px solid var(--border-default);
+  color: var(--text-default);
+  vertical-align: middle;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: space(2);
+}
+
+.login {
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+
+.actionsCell {
+  width: 1%;
+  padding: space(1) space(2);
+  border-bottom: 1px solid var(--border-default);
+  text-align: right;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+thead .actionsCell {
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.menuWrap {
+  display: inline-flex;
+}
+
+.srOnly {
+  @include visually-hidden;
+}
+
+@include respond-to(narrow) {
+  .when {
+    display: none;
+  }
+}
+
+.note {
+  margin: 0;
+  font-size: font-size(sm);
+  line-height: 1.6;
+  color: var(--text-faint);
+}
