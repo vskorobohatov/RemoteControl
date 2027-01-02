@@ -5,6 +5,8 @@ import { createUser, deleteUser, fetchUsers, updateUser } from "../api";
 
 export interface UsersController {
   users: PublicUser[];
+  /** True once the first list fetch settled, so an editor can tell loading from not-found. */
+  loaded: boolean;
   error: string | null;
   busy: boolean;
   create: (input: CreateUserRequest) => Promise<boolean>;
@@ -14,12 +16,14 @@ export interface UsersController {
 
 export function useUsers(enabled: boolean): UsersController {
   const [users, setUsers] = useState<PublicUser[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(async (): Promise<boolean> => {
     try {
       setUsers((await fetchUsers()).users);
+      setLoaded(true);
       return true;
     } catch (caught) {
       if (!isUnauthorized(caught)) {
@@ -70,5 +74,5 @@ export function useUsers(enabled: boolean): UsersController {
     [run],
   );
 
-  return { users, error, busy, create, change, remove };
+  return { users, loaded, error, busy, create, change, remove };
 }

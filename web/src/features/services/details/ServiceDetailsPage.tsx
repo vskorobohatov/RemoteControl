@@ -5,6 +5,7 @@ import { Actions, EmptyState } from "@shared/ui/Actions";
 import { Button } from "@shared/ui/Button";
 import { Card } from "@shared/ui/Card";
 import { classnames } from "@shared/ui/controls";
+import { EditorHeader } from "@shared/ui/EditorHeader";
 import { Facts, type Fact } from "@shared/ui/Facts";
 import { Message } from "@shared/ui/Message";
 import { PowerToggle } from "@shared/ui/PowerToggle";
@@ -227,40 +228,40 @@ export function ServiceDetailsPage() {
 
   return (
     <PageGrid single>
-      <PageColumn
-        actions={
-          <>
-            <Button size="sm" glyph={<ArrowLeftIcon />} onClick={() => navigate("/")}>
-              dashboard
-            </Button>
-            {service.editable ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                glyph={exported ? <CheckIcon /> : <DownloadIcon />}
-                loading={exporting}
-                active={exported}
-                onClick={() => void exportConfigFile()}
-                title={exported ? "exported again just now" : "download this service's definition as a YAML file"}
-              >
-                export
-              </Button>
-            ) : null}
-            {canControl && service.editable ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                glyph={<EditIcon />}
-                disabled={running || transitional}
-                onClick={() => navigate(`/services/${encodeURIComponent(service.id)}/edit`)}
-                title={running ? "stop the service before editing it" : "edit this service"}
-              >
-                edit
-              </Button>
-            ) : null}
-          </>
-        }
-      >
+      <PageColumn>
+        <EditorHeader
+          backLabel="dashboard"
+          onBack={() => navigate("/")}
+          actions={
+            <>
+              {service.editable ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  glyph={exported ? <CheckIcon /> : <DownloadIcon />}
+                  loading={exporting}
+                  active={exported}
+                  onClick={() => void exportConfigFile()}
+                  title={exported ? "exported again just now" : "download this service's definition as a YAML file"}
+                >
+                  export
+                </Button>
+              ) : null}
+              {canControl && service.editable ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  glyph={<EditIcon />}
+                  disabled={running || transitional}
+                  onClick={() => navigate(`/services/${encodeURIComponent(service.id)}/edit`)}
+                  title={running ? "stop the service before editing it" : "edit this service"}
+                >
+                  edit
+                </Button>
+              ) : null}
+            </>
+          }
+        />
         {exportError !== null ? <Message tone="danger">{exportError}</Message> : null}
         <Card accent={tone ?? undefined}>
           <header className={styles.head}>

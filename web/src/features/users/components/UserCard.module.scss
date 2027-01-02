@@ -16,10 +16,3 @@
 .menu {
   margin-left: auto;
 }
-
-.edit {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  align-items: end;
-  gap: space(2);
-}

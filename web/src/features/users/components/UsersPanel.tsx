@@ -1,15 +1,14 @@
 import { useMemo, useState } from "react";
-import { USER_ROLES, type PublicUser, type UserRole } from "@server/types";
+import { useNavigate } from "react-router";
+import { USER_ROLES, type UserRole } from "@server/types";
 import { Button } from "@shared/ui/Button";
 import { EmptyState } from "@shared/ui/Actions";
 import { Message } from "@shared/ui/Message";
 import { Panel, PanelHeader } from "@shared/ui/Panel";
 import { Select, type SelectOption } from "@shared/ui/Select";
 import { TextInput } from "@shared/ui/TextInput";
-import { draftFor, emptyDraft, toPatch, type UserDraft } from "../draft";
 import type { UsersController } from "../hooks/useUsers";
 import { UserCard } from "./UserCard";
-import { UserCreateModal } from "./UserCreateModal";
 import styles from "./UsersPanel.module.scss";
 
 type RoleFilter = UserRole | "all";
@@ -20,11 +19,9 @@ const ROLE_OPTIONS: readonly (string | SelectOption)[] = [
 ];
 
 export function UsersPanel({ users, currentUserId, animate }: { users: UsersController; currentUserId: number; animate?: boolean }) {
+  const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
-  const [creating, setCreating] = useState(false);
-  const [editing, setEditing] = useState<number | null>(null);
-  const [draft, setDraft] = useState<UserDraft>(emptyDraft());
 
   const { error, busy } = users;
   const filtersActive = query.trim().length > 0 || roleFilter !== "all";
@@ -39,30 +36,9 @@ export function UsersPanel({ users, currentUserId, animate }: { users: UsersCont
     });
   }, [users.users, query, roleFilter]);
 
-  const startEdit = (user: PublicUser) => {
-    setEditing(user.id);
-    setDraft(draftFor(user));
-  };
-
   const clearFilters = () => {
     setQuery("");
     setRoleFilter("all");
-  };
-
-  /* A role filter that would hide the account just created is a dead end, so it steps
-     aside instead of swallowing the account the admin made. */
-  const create = async (input: { login: string; password: string; role: UserRole }) => {
-    const ok = await users.create(input);
-    if (ok && roleFilter !== "all" && roleFilter !== input.role) {
-      setRoleFilter("all");
-    }
-    return ok;
-  };
-
-  const save = async (id: number) => {
-    if (await users.change(id, toPatch(draft))) {
-      setEditing(null);
-    }
   };
 
   return (
@@ -96,7 +72,7 @@ export function UsersPanel({ users, currentUserId, animate }: { users: UsersCont
 
         {filtersActive ? <Button size="sm" onClick={clearFilters}>clear</Button> : null}
 
-        <Button className={styles.add} size="sm" onClick={() => setCreating(true)}>
+        <Button className={styles.add} size="sm" onClick={() => navigate("/users/new")}>
           + add user
         </Button>
       </div>
@@ -106,8 +82,7 @@ export function UsersPanel({ users, currentUserId, animate }: { users: UsersCont
         sees what is running. Changing a role signs that account&apos;s sessions out.
       </p>
 
-      {/* While the dialog is open, its own copy of the message is the one worth reading. */}
-      {error !== null && !creating ? <Message tone="danger">{error}</Message> : null}
+      {error !== null ? <Message tone="danger">{error}</Message> : null}
 
       {visible.length === 0 ? (
         <EmptyState variant="inline">
@@ -122,20 +97,12 @@ export function UsersPanel({ users, currentUserId, animate }: { users: UsersCont
               busy={busy}
               isSelf={user.id === currentUserId}
               animate={animate}
-              draft={editing === user.id ? draft : null}
-              onEdit={startEdit}
-              onDraft={setDraft}
-              onClose={() => setEditing(null)}
-              onSave={save}
+              onEdit={(target) => navigate(`/users/${target.id}/edit`)}
               onRemove={users.remove}
             />
           ))}
         </div>
       )}
-
-      {creating ? (
-        <UserCreateModal busy={busy} error={error} onCreate={create} onClose={() => setCreating(false)} />
-      ) : null}
     </Panel>
   );
 }

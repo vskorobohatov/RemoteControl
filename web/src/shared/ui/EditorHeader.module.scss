@@ -1,0 +1,38 @@
+@use "../styles" as *;
+
+.header {
+  position: sticky;
+  top: var(--app-topbar-h, 0px);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: space(3);
+  /* Bleed into the page grid's padding so scrolled content never peeks through the gutters. */
+  margin-inline: calc(-1 * space(5));
+  padding: space(2) space(5);
+  border-bottom: 1px solid var(--border-default);
+  background: linear-gradient(180deg, rgba(9, 11, 10, 0.97), rgba(9, 11, 10, 0.82));
+  backdrop-filter: blur(10px);
+
+  @include respond-to(narrow) {
+    margin-inline: calc(-1 * space(3));
+    padding: space(2) space(3);
+  }
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: font-size(sm);
+  font-weight: 600;
+  @include caps(brand);
+  color: var(--text-default);
+}
+
+.actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: space(2);
+}

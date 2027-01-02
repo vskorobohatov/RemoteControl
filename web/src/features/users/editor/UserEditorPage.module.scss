@@ -1,0 +1,36 @@
+@use "../../../shared/styles" as *;
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: space(3);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: space(2);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: font-size(sm);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  align-items: start;
+  gap: space(2);
+}
+
+.hint {
+  margin: 0;
+  font-size: font-size(sm);
+  color: var(--text-dim);
+}

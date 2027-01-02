@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router";
 import { Actions, EmptyState } from "@shared/ui/Actions";
 import { Button } from "@shared/ui/Button";
 import { Card } from "@shared/ui/Card";
+import { EditorHeader } from "@shared/ui/EditorHeader";
 import { Message } from "@shared/ui/Message";
 import { Panel, PanelHeader } from "@shared/ui/Panel";
 import { Select } from "@shared/ui/Select";
@@ -183,7 +184,7 @@ export function ServiceBuilderPage({ mode }: ServiceBuilderPageProps) {
 
   return (
     <PageGrid>
-      <PageColumn title={mode === "create" ? "Add service" : `Edit ${editId}`}>
+      <PageColumn>
         <form
           className={styles.form}
           onSubmit={(event) => {
@@ -191,6 +192,16 @@ export function ServiceBuilderPage({ mode }: ServiceBuilderPageProps) {
             void save();
           }}
         >
+          <EditorHeader
+            backLabel="dashboard"
+            onBack={leave}
+            title={mode === "create" ? "Add service" : `Edit ${editId}`}
+            actions={
+              <Button type="submit" variant="success" size="lg" loading={saving}>
+                {mode === "create" ? "create service" : "save changes"}
+              </Button>
+            }
+          />
           {mode === "create" ? (
             <Card as="section" className={styles.section}>
               <div className={styles.importRow}>
@@ -359,15 +370,6 @@ export function ServiceBuilderPage({ mode }: ServiceBuilderPageProps) {
           </Card>
 
           {saveError !== null ? <Message tone="danger">{saveError}</Message> : null}
-
-          <Actions align="start" className={styles.formActions}>
-            <Button type="submit" variant="success" size="lg" loading={saving}>
-              {mode === "create" ? "create service" : "save changes"}
-            </Button>
-            <Button size="lg" onClick={leave}>
-              cancel
-            </Button>
-          </Actions>
         </form>
       </PageColumn>
 

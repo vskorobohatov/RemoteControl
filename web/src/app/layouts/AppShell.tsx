@@ -51,6 +51,23 @@ export function AppShell() {
   const items = visibleNav(rc);
   const menuToggleRef = useRef<HTMLButtonElement>(null);
   const menuCloseRef = useRef<HTMLButtonElement>(null);
+  const topbarRef = useRef<HTMLElement | null>(null);
+
+  /* The sticky headers of details/edit pages pin under this bar; its height changes when
+     the nav wraps on narrow screens, so it is measured rather than hardcoded. */
+  useEffect(() => {
+    const topbar = topbarRef.current;
+    if (topbar === null) {
+      return;
+    }
+    const publish = (): void => {
+      document.documentElement.style.setProperty("--app-topbar-h", `${topbar.offsetHeight}px`);
+    };
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(topbar);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!menuOpen) {
@@ -75,7 +92,7 @@ export function AppShell() {
 
   return (
     <div className={styles.shell}>
-      <header className={styles.topbar}>
+      <header ref={topbarRef} className={styles.topbar}>
         <div className={styles.brand}>
           <span className={styles.brandMark} aria-hidden="true">
             RC
